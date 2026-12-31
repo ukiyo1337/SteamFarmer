@@ -2,9 +2,9 @@
 
 ## Скачать / Download
 
-Для Windows x64: скачайте EXE из [Releases](https://github.com/ukiyo1337/SteamFarmer/releases). Node.js отдельно не нужен.
+Для Windows x64: скачайте EXE из [Releases](https://github.com/somelater/SteamFarmer/releases). Node.js отдельно не нужен.
 
-For Windows x64: download an EXE from [Releases](https://github.com/ukiyo1337/SteamFarmer/releases). No separate Node.js installation is needed.
+For Windows x64: download an EXE from [Releases](https://github.com/somelater/SteamFarmer/releases). No separate Node.js installation is needed.
 
 
 Windows app that farms Steam trading cards and playtime, and manages achievements.
@@ -12,7 +12,7 @@ Windows app that farms Steam trading cards and playtime, and manages achievement
 
 **Features:** Farm cards in up to 32 games or one at a time; idle playtime with goals and schedules; manage achievements, browse your library and wishlist, switch accounts, and view statistics.
 
-**Feedback / Обратная связь:** [Report a bug or suggest an idea / Сообщить об ошибке или предложить идею](https://github.com/ukiyo1337/SteamFarmer/issues).
+**Feedback / Обратная связь:** [Report a bug or suggest an idea / Сообщить об ошибке или предложить идею](https://github.com/somelater/SteamFarmer/issues).
 
 ![Overview](docs/overview.png)
 
