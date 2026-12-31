@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'">
+<title>Steam Farmer</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body class="mini">
+<div class="head"><strong id="state">Steam Farmer</strong><button id="open" title="Открыть">▢</button><button id="close" title="Закрыть мини-окно">✕</button></div>
+<p id="line1"></p>
+<p id="line2" class="mute"></p>
+<div class="seg">
+  <button data-mode="cards">Карточки</button>
+  <button data-mode="idle">Часы</button>
+  <button data-mode="off">Стоп</button>
+</div>
+<script src="i18n.js"></script>
+<script src="common.js"></script>
+<script src="mini.js"></script>
+</body>
+</html>

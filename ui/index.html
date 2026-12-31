@@ -1,0 +1,311 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: https://*.steamstatic.com https://steamcdn-a.akamaihd.net">
+<title>Steam Farmer</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<svg class="sprite" aria-hidden="true"><symbol id="i-home" viewBox="0 0 24 24"><path d="M3 11l9-7 9 7M5 10v10h14V10M10 20v-6h4v6"/></symbol><symbol id="i-games" viewBox="0 0 24 24"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"/></symbol><symbol id="i-trophy" viewBox="0 0 24 24"><path d="M7 4h10v5a5 5 0 0 1-10 0zM7 6H4c0 3 1 4 3 4M17 6h3c0 3-1 4-3 4M12 14v4M8 20h8"/></symbol><symbol id="i-cards" viewBox="0 0 24 24"><path d="M8 3h11v15H8zM5 7v14h11"/></symbol><symbol id="i-dice" viewBox="0 0 24 24"><path d="M5 4h14a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1zM8.5 8.5h.01M15.5 8.5h.01M12 12h.01M8.5 15.5h.01M15.5 15.5h.01"/></symbol><symbol id="i-heart" viewBox="0 0 24 24"><path d="M12 20S3 14.5 3 8.8A4.8 4.8 0 0 1 12 6a4.8 4.8 0 0 1 9 2.8C21 14.5 12 20 12 20z"/></symbol><symbol id="i-friends" viewBox="0 0 24 24"><path d="M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM2.5 20c0-4 3-6 6.5-6s6.5 2 6.5 6M16 4.5a3.5 3.5 0 0 1 0 6.5M18 14.5c2.2.8 3.5 2.6 3.5 5.5"/></symbol><symbol id="i-settings" viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9M15 5v4M9 15v4"/></symbol><symbol id="i-clock" viewBox="0 0 24 24"><path d="M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 7v5l4 2"/></symbol><symbol id="i-star" viewBox="0 0 24 24"><path d="M12 3l2.7 5.6 6.1.8-4.5 4.2 1.1 6-5.4-3-5.4 3 1.1-6-4.5-4.2 6.1-.8z"/></symbol><symbol id="i-layers" viewBox="0 0 24 24"><path d="M12 3l9 5-9 5-9-5zM3 13l9 5 9-5"/></symbol><symbol id="i-share" viewBox="0 0 24 24"><path d="M12 15V4M8 8l4-4 4 4M5 12v8h14v-8"/></symbol><symbol id="i-key" viewBox="0 0 24 24"><path d="M9 15a5 5 0 1 1 4.6-3L21 19v2h-4v-2h-2v-2h-2l-.8-.8"/></symbol><symbol id="i-stop" viewBox="0 0 24 24"><path d="M7 7h10v10H7z"/></symbol><symbol id="i-window" viewBox="0 0 24 24"><path d="M3 5h18v14H3zM12 12h7v5h-7z"/></symbol><symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.4-5.7M20 3v4h-4"/></symbol></svg>
+<div class="drag"></div>
+<aside class="side">
+  <div class="brand"><img src="icon.png" alt=""><strong>Steam Farmer</strong></div>
+  <nav>
+    <button data-tab="home" title="Обзор" class="on"><svg aria-hidden="true"><use href="#i-home"/></svg><span>Обзор</span></button>
+    <button data-tab="games" title="Библиотека"><svg aria-hidden="true"><use href="#i-games"/></svg><span>Библиотека</span></button>
+    <button data-tab="ach" title="Достижения"><svg aria-hidden="true"><use href="#i-trophy"/></svg><span>Достижения</span></button>
+    <button data-tab="cards" title="Карточки"><svg aria-hidden="true"><use href="#i-cards"/></svg><span>Карточки</span></button>
+    <button data-tab="play" title="Во что поиграть"><svg aria-hidden="true"><use href="#i-dice"/></svg><span>Во что поиграть</span></button>
+    <button data-tab="deals" title="Желаемое"><svg aria-hidden="true"><use href="#i-heart"/></svg><span>Желаемое</span></button>
+    <button data-tab="friends" title="Друзья"><svg aria-hidden="true"><use href="#i-friends"/></svg><span>Друзья</span></button>
+    <button data-tab="settings" title="Настройки"><svg aria-hidden="true"><use href="#i-settings"/></svg><span>Настройки</span></button>
+  </nav>
+  <div class="sidefoot">
+    <select class="lang" data-set="lang" aria-label="Язык"><option value="ru">Русский</option><option value="uk">Українська</option><option value="en">English</option></select>
+    <button id="accountBtn" class="me" title="Аккаунты">
+      <span class="avatar"><img id="avatar" alt="" hidden></span>
+      <span class="who"><strong id="name">Не выполнен вход</strong><small id="status"></small></span>
+    </button>
+  </div>
+</aside>
+
+<main>
+  <section id="login" class="login" hidden>
+    <h1>Вход по QR-коду</h1>
+    <p>В мобильном приложении Steam откройте Steam Guard и отсканируйте код. Пароль вводить не нужно.</p>
+    <div class="qrbox"><img id="qr" alt="QR-код для входа" hidden></div>
+    <button id="getqr" class="primary">Показать QR-код</button>
+    <p id="loginError" class="bad"></p>
+  </section>
+
+  <div id="app" hidden>
+    <h1 id="title">Обзор</h1>
+
+    <div data-page="home">
+      <div id="hero" class="hero">
+        <div><h2 id="helloName"></h2><p id="helloText" class="mute"></p></div>
+        <button id="shareBtn"><svg aria-hidden="true"><use href="#i-share"/></svg>Поделиться библиотекой</button>
+      </div>
+      <div id="guide" class="block guide" hidden>
+        <h3>С чего начать</h3>
+        <ol>
+          <li>Карточки: нажмите «Карточки» внизу, программа сама найдёт игры с выпадениями.</li>
+          <li>Часы: отметьте игры в библиотеке и нажмите «Часы» внизу.</li>
+          <li>Пока идёт фарм, можно закрыть окно: программа останется в трее.</li>
+        </ol>
+        <button id="guideClose" class="primary">Понятно</button>
+      </div>
+      <dl class="figures">
+        <div><dt><svg aria-hidden="true"><use href="#i-layers"/></svg><span>Осталось карточек</span></dt><dd id="fLeft">0</dd><small id="fEta"></small></div>
+        <div><dt><svg aria-hidden="true"><use href="#i-cards"/></svg><span>Карточки за сеанс</span></dt><dd id="fCards">0</dd><small id="fCardsAll"></small></div>
+        <div><dt><svg aria-hidden="true"><use href="#i-clock"/></svg><span>Часы за сеанс</span></dt><dd id="fHours">0</dd><small id="fHoursAll"></small></div>
+        <div><dt><svg aria-hidden="true"><use href="#i-star"/></svg><span>Уровень Steam</span></dt><dd id="fLevel">–</dd><small id="fWallet"></small></div>
+      </dl>
+      <div class="block">
+        <h3>Сейчас запущено</h3>
+        <div id="shelf" class="shelf"></div>
+        <p id="hint" class="mute"></p>
+      </div>
+      <div class="split">
+        <div class="block"><h3>Последние выпадения</h3><div id="recent"></div></div>
+        <div class="block"><h3>Следующие в очереди</h3><div id="next"></div></div>
+      </div>
+      <div class="block">
+        <div class="head">
+          <h3>Последние 14 дней</h3>
+          <div class="seg"><button data-chart="cards" class="on">Карточки</button><button data-chart="hours">Часы</button></div>
+          <button id="export">Сохранить в CSV</button>
+        </div>
+        <div id="chart" class="chart"></div>
+        <p class="mute">Часы суммируются по всем играм: 32 игры за час дают 32 часа.</p>
+      </div>
+    </div>
+
+    <div data-page="games" hidden>
+      <div class="bar">
+        <input id="search" placeholder="Поиск по названию (Ctrl+F)">
+        <select id="filter"><option value="all">Все игры</option><option value="selected">Выбранные</option><option value="new">Без наигранных часов</option><option value="low">Меньше 2 часов</option><option value="fav">Избранные</option><option value="hasAch">С достижениями</option><option value="partial">Достижения не на 100%</option><option value="perfect">Пройдены на 100%</option><option value="cards">Есть карточки</option><option value="paid">Платные</option><option value="noted">С заметкой</option><option value="s-want">Хочу пройти</option><option value="s-playing">Играю</option><option value="s-done">Пройдено</option><option value="s-dropped">Брошено</option></select>
+        <select id="tag" aria-label="Категория"></select>
+        <select id="sort"><option value="name">По названию</option><option value="least">Сначала мало часов</option><option value="most">Сначала много часов</option><option value="recent">Недавно запускали</option><option value="addedNew">Недавно добавленные</option><option value="addedOld">Давно в библиотеке</option><option value="releaseNew">Сначала новинки</option><option value="releaseOld">Сначала старые игры</option><option value="expensive">Сначала дорогие</option><option value="cheap">Сначала дешёвые</option><option value="perHour">Дороже всего за час игры</option><option value="achPercent">По проценту достижений</option><option value="achTotal">Больше достижений</option><option value="achLeft">Больше закрытых достижений</option><option value="drops">Больше карточек</option></select>
+        <select data-set="priceCurrency" aria-label="Валюта цен"><option value="auto">Валюта аккаунта</option><option value="usd">USD $</option><option value="eur">EUR €</option><option value="uah">UAH ₴</option><option value="kzt">KZT ₸</option><option value="pln">PLN zł</option><option value="gbp">GBP £</option><option value="rub">RUB ₽</option></select>
+        <button id="view">Списком</button>
+        <button id="keysOpen"><svg aria-hidden="true"><use href="#i-key"/></svg>Активировать ключ</button>
+      </div>
+      <div class="bar">
+        <strong id="count"></strong>
+        <button id="pickShown">Выбрать показанные</button>
+        <button id="clear">Снять все</button>
+        <details class="menu"><summary>Ещё</summary><div>
+          <button id="least">Выбрать с наименьшим временем</button>
+          <button id="refreshCatalog">Обновить цены и достижения</button>
+          <button id="exportLibrary">Экспорт библиотеки</button>
+        </div></details>
+      </div>
+      <p class="mute" id="libInfo"></p>
+      <div class="bar">
+        <span class="mute">Наборы</span>
+        <span id="presets" class="chips"></span>
+        <input id="presetName" placeholder="Название набора" maxlength="40">
+        <button id="savePreset">Сохранить набор</button>
+      </div>
+      <div id="games"></div>
+      <button id="more">Показать ещё</button>
+    </div>
+
+    <div data-page="ach" hidden>
+      <div id="job" class="job" hidden><div><strong id="jobText"></strong><progress id="jobBar"></progress></div><button id="jobCancel">Остановить</button></div>
+      <div class="achtop">
+        <div id="achTabs" class="tabs" role="group">
+          <button data-status="todo">Можно открыть<b></b></button>
+          <button data-status="done">100%<b></b></button>
+          <button data-status="blocked">Нельзя открыть<b></b></button>
+          <button data-status="excluded">Скрытые<b></b></button>
+          <button data-status="all">Все<b></b></button>
+        </div>
+        <label>Открывать
+          <select id="achSpeed"><option value="0">сразу</option><option value="1">по одному, раз в ~1 мин</option><option value="10">по одному, раз в ~10 мин</option><option value="60">по одному, раз в ~1 час</option></select>
+        </label>
+      </div>
+      <div id="scanLine" class="scanline"><span id="scanText" class="mute"></span><button id="scanToggle"></button></div>
+      <div class="achcols">
+        <div class="achside">
+          <div class="bar"><input id="achSearch" placeholder="Поиск игры">
+          <select id="achSort" aria-label="Сортировка"><option value="percent">Ближе всего к 100%</option><option value="low">Наименьший процент</option><option value="left">Больше всего закрытых</option><option value="name">По названию</option></select></div>
+          <div id="achGames" class="pick"></div>
+          <div class="bulk">
+            <button id="bulkUnlock" class="primary"></button>
+            <div class="bar"><button id="achMark">Отметить все</button><button id="achUnmark">Снять отметки</button><button id="bulkLock">Закрыть всё</button></div>
+          </div>
+        </div>
+        <div class="achmain">
+          <div id="achHead" class="achhead"></div>
+          <div class="bar" id="achTools" hidden>
+            <div id="achShow" class="tabs small" role="group"><button data-show="locked">Закрытые</button><button data-show="unlocked">Открытые</button><button data-show="all">Все</button></div>
+            <input id="achFind" placeholder="Поиск достижения">
+          </div>
+          <div id="achList" class="achgrid"></div>
+          <div id="achBar" class="selbar" hidden>
+            <strong id="achSel"></strong>
+            <button id="achPick">Выделить все</button><button id="achDrop">Снять</button>
+            <button id="achLockSel">Закрыть выбранные</button><button id="achUnlockSel" class="primary">Открыть выбранные</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div data-page="cards" hidden>
+      <div class="bar">
+        <button id="check">Проверить сейчас</button>
+        <select data-set="order"><option value="default">Порядок как в Steam</option><option value="fewest">Сначала где меньше карт</option></select>
+        <span class="mute">★ фармить первой, ✕ не фармить</span>
+      </div>
+      <p id="cardValue" class="block value" hidden></p>
+      <div id="queue" class="rows"></div>
+    </div>
+
+    <div data-page="play" hidden>
+      <div class="block">
+        <div class="bar">
+          <select id="pickFrom" aria-label="Из чего выбирать"><option value="any">из всех игр</option><option value="never">из ни разу не запущенных</option><option value="short">из едва начатых (меньше 2 часов)</option><option value="want">из «хочу пройти»</option><option value="fav">из избранных</option><option value="unfinished">где не все достижения</option></select>
+          <button id="pickRoll" class="primary">Выбрать за меня</button>
+        </div>
+        <div id="pickCard" class="pickcard"></div>
+      </div>
+      <dl id="libFigures" class="figures"></dl>
+      <div class="block"><h3>Больше всего наиграно</h3><div id="topGames"></div></div>
+    </div>
+
+    <div data-page="deals" hidden>
+      <div class="bar">
+        <div id="dealsShow" class="tabs"><button data-show="sale" class="on">Со скидкой</button><button data-show="all">Весь список</button><button data-show="calendar">Календарь</button></div>
+        <button id="dealsRefresh">Обновить</button>
+      </div>
+      <p id="dealsInfo" class="mute"></p>
+      <div id="dealsList" class="rows"></div>
+    </div>
+
+    <div data-page="friends" hidden>
+      <p id="friendsInfo" class="mute"></p>
+      <div id="friendsList" class="rows"></div>
+    </div>
+
+    <div data-page="settings" hidden>
+      <div class="settings">
+      <div class="block">
+        <h3>Вид</h3>
+        <label class="opt">Язык<select data-set="lang"><option value="ru">Русский</option><option value="uk">Українська</option><option value="en">English</option></select></label>
+        <label class="opt">Тема<select data-set="theme"><option value="graphite">Графит</option><option value="black">Чёрная (OLED)</option><option value="sand">Песок</option><option value="sage">Шалфей</option><option value="mocha">Мокко</option><option value="plum">Слива</option><option value="mist">Туман</option><option value="light">Светлая</option></select></label>
+        <label class="opt">Цвет акцента<select data-set="accent"><option value="auto">Как в теме</option><option value="sage">Шалфей</option><option value="sand">Песок</option><option value="rose">Роза</option><option value="lavender">Лаванда</option><option value="sky">Небо</option><option value="custom">Свой цвет</option></select></label>
+        <label class="opt">Валюта цен<select data-set="priceCurrency" aria-label="Валюта цен"><option value="auto">Валюта аккаунта</option><option value="usd">USD $</option><option value="eur">EUR €</option><option value="uah">UAH ₴</option><option value="kzt">KZT ₸</option><option value="pln">PLN zł</option><option value="gbp">GBP £</option><option value="rub">RUB ₽</option></select></label>
+        <label class="opt">Размер обложек<select data-set="cardSize"><option value="small">мелкие</option><option value="medium">средние</option><option value="large">крупные</option></select></label>
+        <label class="opt">Свой цвет<input type="color" data-set="accentColor"></label>
+        <label class="opt">Масштаб интерфейса, %<input type="number" data-set="scale" min="70" max="150" step="5"></label>
+        <label class="opt">Компактный вид<input type="checkbox" data-set="compact"></label>
+        <label class="opt">Меню только значками<input type="checkbox" data-set="iconMenu"></label>
+        <label class="opt">Анимации<input type="checkbox" data-set="animations"></label>
+        <label class="opt">Раздел при запуске<select data-set="startTab"><option value="home">Обзор</option><option value="games">Библиотека</option><option value="ach">Достижения</option><option value="cards">Карточки</option><option value="play">Во что поиграть</option><option value="deals">Желаемое</option><option value="friends">Друзья</option></select></label>
+      </div>
+      <div class="block">
+        <h3>Мини-окно</h3>
+        <label class="opt">Показывать поверх всех окон<input type="checkbox" data-set="mini"></label>
+        <label class="opt">Непрозрачность, %<input type="number" data-set="miniOpacity" min="30" max="100" step="5"></label>
+      </div>
+      <div class="block">
+        <h3>Фарм</h3>
+        <label class="opt">При запуске программы<select data-set="startMode"><option value="last">продолжить как было</option><option value="off">ничего не запускать</option><option value="cards">фармить карточки</option><option value="idle">фармить часы</option></select></label>
+        <label class="opt">Максимум игр одновременно<input type="number" data-set="maxGames" min="1" max="32" step="1"></label>
+        <label class="opt">Проверять карточки каждые, минут<input type="number" data-set="checkMinutes" min="5" max="120" step="1"></label>
+        <label class="opt">Перезапуск игр в режиме «все сразу», минут<small>0 выключает перезапуск</small><input type="number" data-set="restartMinutes" min="0" max="120" step="1"></label>
+        <label class="opt">Прогрев при фарме по одной, часов<small>0 выключает прогрев</small><input type="number" data-set="warmHours" min="0" max="10" step="0.5"></label>
+        <label class="opt">После карточек фармить часы<input type="checkbox" data-set="idleAfterCards"></label>
+      </div>
+      <div class="block">
+        <h3>Достижения</h3>
+        <label class="opt">Сразу проверять, где достижения можно открыть<input type="checkbox" data-set="achScan"></label>
+        <div class="bar"><button id="scanReset">Проверить все игры заново</button></div>
+        <label class="opt">Порядок постепенного открытия<select data-set="achOrder"><option value="natural">сначала частые, потом редкие</option><option value="game">как в игре</option></select></label>
+        <label class="opt">Открывать только в заданные часы<input type="checkbox" data-set="achWindow"></label>
+        <label class="opt">Начало<input type="time" data-set="achFrom"></label>
+        <label class="opt">Конец<input type="time" data-set="achTo"></label>
+      </div>
+      <div class="block">
+        <h3>Расписание фарма</h3>
+        <label class="opt">Фармить только в заданное время<input type="checkbox" data-set="schedule"></label>
+        <label class="opt">Начало<input type="time" data-set="from"></label>
+        <label class="opt">Конец<input type="time" data-set="to"></label>
+      </div>
+      <div class="block">
+        <h3>Уведомления</h3>
+        <label class="opt">Уведомления<input type="checkbox" data-set="notify"></label>
+        <label class="opt">О выпавших карточках<input type="checkbox" data-set="notifyDrops"></label>
+        <label class="opt">Об окончании фарма и таймере<input type="checkbox" data-set="notifyDone"></label>
+        <label class="opt">О скидках из списка желаемого<input type="checkbox" data-set="notifyDeals"></label>
+        <label class="opt">О достижениях<input type="checkbox" data-set="notifyAch"></label>
+      </div>
+      <div class="block">
+        <h3>Профиль Steam</h3>
+        <label class="opt">Невидимка<input type="checkbox" data-set="invisible"></label>
+        <label class="opt">Свой статус вместо названия игры<input type="text" data-set="title" maxlength="64" placeholder="выключено"></label>
+        <label class="opt">Автоответ на сообщения во время фарма<input type="checkbox" data-set="autoReply"></label>
+        <label class="opt">Текст автоответа<input type="text" data-set="replyText" maxlength="500"></label>
+      </div>
+      <div class="block">
+        <h3>Приложение</h3>
+        <label class="opt">Не давать компьютеру засыпать во время фарма<input type="checkbox" data-set="keepAwake"></label>
+        <label class="opt">Крестик сворачивает в трей<input type="checkbox" data-set="closeToTray"></label>
+        <label class="opt">Запускать свёрнутым в трей<input type="checkbox" data-set="startHidden"></label>
+        <label class="opt" id="autostartBox">Запускать с Windows<input type="checkbox" id="autostart"></label>
+        <label class="opt">Проверять обновления автоматически<input type="checkbox" data-set="autoUpdate"></label>
+        <div class="bar"><span id="updateText" class="mute"></span><button id="updateCheck">Проверить обновления</button><button id="updateInstall" class="primary" hidden>Перезапустить и обновить</button></div>
+        <p class="mute">Клавиши: Ctrl+1…8 переключают разделы, Ctrl+F открывает поиск.</p>
+        <div class="bar"><button id="logout">Выйти из аккаунта</button><button id="quit">Закрыть приложение</button></div>
+      </div>
+      <details class="block journal"><summary>Журнал</summary><div id="log"></div></details>
+      </div>
+    </div>
+
+  </div>
+</main>
+<footer id="dock" hidden>
+  <div class="now"><div id="dockArt" class="stack"></div><div><strong id="heroTitle">Фарм остановлен</strong><small id="heroText" class="mute"></small></div></div>
+  <div class="meter"><div id="rack" class="leds" aria-hidden="true"></div>
+    <label class="switch"><input type="checkbox" data-set="parallel">Все игры сразу</label></div>
+  <div class="seg modes" role="group" aria-label="Режим фарма">
+    <button data-mode="cards"><svg aria-hidden="true"><use href="#i-cards"/></svg>Карточки</button>
+    <button data-mode="idle"><svg aria-hidden="true"><use href="#i-clock"/></svg>Часы</button>
+    <button data-mode="off"><svg aria-hidden="true"><use href="#i-stop"/></svg>Стоп</button>
+  </div>
+  <label class="timer">Остановить через
+    <select id="timer"><option value="0">не останавливать</option><option value="" hidden>таймер включён</option><option value="60">1 час</option><option value="180">3 часа</option><option value="480">8 часов</option><option value="1440">сутки</option></select>
+    <small id="timeLeft" class="mute"></small>
+  </label>
+  <button id="miniToggle" title="Мини-окно поверх всех окон"><svg aria-hidden="true"><use href="#i-window"/></svg><span>Мини-окно</span></button>
+</footer>
+<div id="toast" role="status"></div>
+<dialog id="meta"><h3 id="metaTitle"></h3>
+  <label>Отметка<select id="metaStatus"><option value="">без отметки</option><option value="want">Хочу пройти</option><option value="playing">Играю</option><option value="done">Пройдено</option><option value="dropped">Брошено</option></select></label>
+  <label>Категории через запятую<input id="metaTags" placeholder="пройти, кооп" maxlength="300"></label>
+  <label>Заметка<textarea id="metaNote" rows="5" maxlength="1000"></textarea></label>
+  <form method="dialog"><button value="no">Отмена</button><button value="yes" class="primary">Сохранить</button></form></dialog>
+<dialog id="keysDlg"><h3>Активация ключей</h3>
+  <p class="mute">Вставьте ключи, по одному в строке. За раз активируется до 10.</p>
+  <textarea id="keys" rows="6" placeholder="XXXXX-XXXXX-XXXXX" spellcheck="false"></textarea>
+  <div id="keyResult"></div>
+  <form method="dialog"><button>Закрыть окно</button><button id="redeem" type="button" class="primary">Активировать</button></form></dialog>
+<dialog id="accounts"><h3>Аккаунты</h3>
+  <p class="mute">Одновременно фармит один аккаунт. При переключении остальные останавливаются.</p>
+  <div id="accountList"></div>
+  <form method="dialog"><button>Закрыть окно</button><button id="accountAdd" type="button" class="primary">Добавить аккаунт</button></form></dialog>
+<dialog id="share" class="wide"><h3>Карточка библиотеки</h3>
+  <canvas id="shareCanvas" width="1200" height="630"></canvas>
+  <form method="dialog"><button>Закрыть окно</button><button id="shareCopy" type="button">Копировать</button><button id="shareSave" type="button" class="primary">Сохранить PNG</button></form></dialog>
+<dialog id="ask"><p id="askText"></p><form method="dialog"><button value="no">Отмена</button><button value="yes" class="primary" id="askYes"></button></form></dialog>
+<script src="i18n.js"></script>
+<script src="common.js"></script>
+<script src="app.js"></script>
+<script src="ach.js"></script>
+<script src="discover.js"></script>
+<script src="extra.js"></script>
+</body>
+</html>
