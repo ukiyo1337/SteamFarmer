@@ -1,5 +1,12 @@
 # Steam Farmer
 
+## Скачать / Download
+
+Для Windows x64: скачайте установщик или portable EXE из [Releases](https://github.com/ukiyo1337/SteamFarmer/releases). Node.js отдельно не нужен.
+
+For Windows x64: download the installer or portable EXE from [Releases](https://github.com/ukiyo1337/SteamFarmer/releases). No separate Node.js installation is needed.
+
+
 Windows app that farms Steam trading cards and playtime, and manages achievements.
 Интерфейс: русский, українська, English.
 
