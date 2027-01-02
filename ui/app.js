@@ -2,7 +2,7 @@
 const $ = id => document.getElementById(id);
 const all = q => [...document.querySelectorAll(q)];
 const PAGE = 120;
-let byId = new Map(), rev = '';
+let byId = new Map(), gamesSeq = 0;
 const LOCALES = { ru: 'ru-RU', uk: 'uk-UA', en: 'en-GB' };
 // Постоянные подписи из HTML запоминаются до первой отрисовки, чтобы не переводить названия игр.
 const translatePage = I18N.collect(document.body);
@@ -15,7 +15,7 @@ try { Object.assign(prefs, JSON.parse(localStorage.getItem('prefs'))); } catch {
 const savePrefs = () => { try { localStorage.setItem('prefs', JSON.stringify(prefs)); } catch {} };
 
 async function api(name, body) {
-  const next = await window.farmer.action(name, name === 'state' ? { rev } : body);
+  const next = await window.farmer.action(name, body, gamesSeq);
   if (next) render(next);
 }
 
@@ -131,6 +131,17 @@ function gameCard(g) {
       el('small', { textContent: facts, title: facts }), trophy, star, edit, target));
 }
 
+// Неизменившиеся карточки не пересоздаются: картинки не мигают и не грузятся заново.
+const cards = new Map();
+function cachedCard(g) {
+  const s = S.settings;
+  const key = JSON.stringify([prefs.view, prefs.sort, s.lang, g, s.selected.includes(g.appid), s.targets[g.appid],
+    s.favorites.includes(g.appid), S.playing.includes(g.appid), S.meta[g.appid]]);
+  let card = cards.get(g.appid);
+  if (card?.key !== key) cards.set(g.appid, card = { key, node: gameCard(g) });
+  return card.node;
+}
+
 function renderGames() {
   if (document.activeElement?.type === 'number') return;
   const games = filtered();
@@ -142,7 +153,7 @@ function renderGames() {
     L('Игр: {0}. Цена библиотеки по магазину без скидок: {1}', number(S.games.length), `${number(total)} ${priced[0].currency}`) : L('Игр: {0}', number(S.games.length)));
   if (!changed('games', [prefs.view, prefs.sort, visible.map(g => [g.appid, Math.floor(g.minutes / 6), g.price, g.ach?.done, g.ach?.total, g.header, g.added, g.released]), S.settings.selected, S.settings.targets, S.settings.favorites, S.playing, S.meta])) return;
   $('games').className = prefs.view;
-  $('games').replaceChildren(...visible.map(gameCard));
+  $('games').replaceChildren(...visible.map(cachedCard));
   if (!games.length) $('games').textContent = L(S.games.length ? 'Под этот фильтр игр нет. Измените поиск или фильтр.' : 'Загружаю библиотеку…');
 }
 
@@ -239,12 +250,20 @@ function renderChart() {
   }));
 }
 
+/** Приходят только изменившиеся игры; целиком список нужен лишь в первый раз. */
+function applyGames(state) {
+  const feed = state.feed;
+  if (!feed) { state.games ||= S?.games || []; return; }
+  if (feed.full) byId = new Map(feed.full.map(g => [g.appid, g]));
+  for (const g of feed.changed || []) byId.set(g.appid, g);
+  for (const appid of feed.removed || []) byId.delete(appid);
+  state.games = feed.full || feed.changed || feed.removed ? [...byId.values()] : S?.games || [];
+  state.rev = gamesSeq = feed.seq;
+}
+
 function render(state) {
-  // Без списка игр приходит ответ, в котором он не менялся.
-  if (state.games) byId = new Map(state.games.map(g => [g.appid, g]));
-  else state.games = S?.games || [];
+  applyGames(state);
   S = state;
-  rev = S.rev;
   const { settings, profile } = S;
   const logged = S.status !== 'logged-out';
   if (shownLang !== settings.lang) {
@@ -284,6 +303,11 @@ function render(state) {
   $('miniToggle').classList.toggle('on', settings.mini);
   if (!logged) return;
   if (!started) { started = true; openTab(settings.startTab); }
+  for (const b of all('[data-tab]')) b.hidden = settings.hidden.includes(b.dataset.tab);
+  for (const box of all('[data-section]')) box.checked = !settings.hidden.includes(box.dataset.section);
+  if (settings.hidden.includes(tab)) return openTab('home');
+  $('powerBox').hidden = !S.canPower;
+  renderTelegram();
 
   // Отрисовываем только открытый раздел: большие списки не тратят ресурсы в фоне.
   renderDock();
@@ -340,12 +364,13 @@ function editMeta(g) {
 function renderUpdate() {
   const u = S.update || { status: 'unavailable' };
   const text = {
-    unavailable: 'Обновления работают в установленной версии', idle: '', checking: 'Проверяю обновления…', latest: 'У вас последняя версия',
+    available: 'Доступна версия {0}', unavailable: 'Обновления работают в установленной версии', idle: '', checking: 'Проверяю обновления…', latest: 'У вас последняя версия',
     downloading: 'Скачиваю версию {0}: {1}%', ready: 'Версия {0} готова к установке', error: 'Не удалось проверить обновления',
   }[u.status];
   $('updateText').textContent = L('Версия {0}', S.appVersion || '') + (text ? '. ' + L(text, u.version, u.percent) : '');
   $('updateCheck').hidden = u.status === 'unavailable';
-  $('updateInstall').hidden = u.status !== 'ready';
+  $('updateInstall').hidden = !['ready', 'available'].includes(u.status);
+  $('updateInstall').textContent = L(u.status === 'available' ? 'Открыть релиз на GitHub' : 'Перезапустить и обновить');
 }
 
 function openTab(name) {
@@ -371,8 +396,9 @@ all('[data-chart]').forEach(b => b.onclick = () => {
 });
 document.addEventListener('keydown', e => {
   if (!e.ctrlKey || !S || S.status === 'logged-out') return;
-  const tabs = all('[data-tab]');
+  const tabs = all('[data-tab]').filter(b => !b.hidden);
   if (tabs[e.key - 1]) openTab(tabs[e.key - 1].dataset.tab);
+  if (e.code === 'KeyK') { e.preventDefault(); openQuick(); }
   if (e.code === 'KeyF') { openTab('games'); $('search').focus(); }
 });
 
@@ -431,6 +457,9 @@ document.addEventListener('click', e => all('details.menu[open]').forEach(d => {
 }));
 $('autostart').onchange = e => api('autostart', { on: e.target.checked });
 api('state');
-// Пока окно свёрнуто в трей, интерфейс не обновляется.
-setInterval(() => { if (!document.hidden) api('state'); }, 2000);
+// Окно обновляется по сигналу программы; редкий опрос нужен на случай пропущенного сигнала.
+const update = () => { if (!document.hidden) api('state'); };
+window.farmer.onChange(update);
+setInterval(update, 30000);
+setInterval(() => { if (!document.hidden && S && tab === 'friends') loadFriends(); }, 10000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) api('state'); });

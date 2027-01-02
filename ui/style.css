@@ -328,3 +328,48 @@ body.icons .me{padding:7px}
 }
 @media(min-width:1221px){.now{width:264px}}
 @media(max-width:1220px){.timer,#miniToggle span{display:none}}
+
+/* быстрый поиск */
+#quickBtn{display:flex;align-items:center;gap:11px;justify-content:flex-start;background:var(--bg);color:var(--mute);padding:8px 11px}
+#quickBtn kbd{margin-left:auto;font:400 11px Onest,"Segoe UI",sans-serif;opacity:.7}
+dialog#quick{width:min(620px,92vw);margin-top:12vh;padding:12px}
+#quickInput{width:100%;font-size:16px}
+#quickList{display:grid;gap:4px;margin:10px 0;max-height:52vh;overflow:auto}
+#quickList .row{background:var(--bg);cursor:pointer;content-visibility:visible;border:2px solid transparent;padding:5px 8px}
+#quickList .row.on{border-color:var(--accent)}
+#quickList .row .cover{width:74px;height:35px}
+#quickList button{padding:5px 10px 6px;font-size:12px}
+.check{display:flex!important;grid-auto-flow:column;align-items:center;gap:9px;cursor:pointer}
+#tgToken{flex:1;min-width:180px}
+#tgSetup .bar,#tgDone .bar{margin-top:10px}
+body.icons #quickBtn kbd,body.icons #quickBtn span{display:none}
+@media(max-width:1100px){#quickBtn kbd,#quickBtn span{display:none}}
+
+/* Wishlist */
+.wishControls{display:grid;grid-template-columns:minmax(125px,1fr) minmax(160px,1.2fr) auto auto auto auto;margin-top:16px;background:var(--surface);padding:12px;border-radius:var(--r)}
+.wishControls input[type=search]{flex:1 1 160px;min-width:0;width:100%}
+.wishControls select{min-width:0;max-width:100%;flex:auto}
+.wishControls label{color:var(--mute)}
+#dealsInfo{font-size:13px}
+.wishRow{gap:10px}
+.wishRow .sub{gap:3px;grid-template-columns:minmax(0,1fr)}
+.wishRow .sub strong{font-size:14px}
+.wishPin,.wishPrice{background:transparent;padding:4px}
+.wishPin{font:22px "Segoe UI Symbol";color:var(--mute)}
+.wishPin.pinned{color:var(--accent)}
+.wishPrice{display:grid;text-align:right;min-width:82px;font-variant-numeric:tabular-nums}
+.wishPrice s{font-size:11px}
+.wishBadge{color:var(--mute);font-size:12px;line-height:1.25}
+.wishBadge.historical,.wishBadge.newLocal{color:var(--good)}
+.wishBadge.newHistorical{color:var(--on);background:var(--accent);justify-self:start;padding:2px 7px;border-radius:5px;font-weight:600}
+#wishSource,#wishDetail{width:min(540px,95vw);font-size:14px}
+#wishName{flex:1;min-width:0;overflow-wrap:anywhere;margin:0}
+#wishSummary{white-space:pre-line;line-height:1.65}
+#wishChart{max-height:180px;overflow:auto;background:var(--bg);border-radius:10px;font-size:12px}
+#wishChart div{display:grid;align-items:center;grid-template-columns:85px 1fr auto;gap:12px;padding:6px 12px}
+#wishChart progress{width:100%;height:6px}
+.wishFields{display:grid;grid-template-columns:1fr 1fr;align-items:end;gap:10px}
+.wishFields input[type=number]{width:100%}
+#wishSave{margin-left:auto}
+@media(max-width:1100px){.wishRow .cover{display:none}.wishRow button{padding:6px}.wishRow{gap:5px}}
+@media(max-width:1230px){.wishControls{grid-template-columns:1fr 1.3fr 1fr}}

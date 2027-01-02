@@ -18,9 +18,10 @@ function average(json) {
 
 function createMarket({ file, log, tr, fetchImpl = fetch, now = Date.now, delay = 5000 }) {
   const cache = { prices: {}, ...store.load(file) };
-  let busy = false, stopped = false, waitUntil = 0;
+  let busy = false, stopped = false, waitUntil = 0, rev = 0;
 
   return {
+    get rev() { return rev; },
     /** drops: очередь [{appid, drops}]. Возвращает цены и общую оценку того, что можно выручить. */
     state(queue) {
       let total = 0, known = 0;
@@ -45,8 +46,11 @@ function createMarket({ file, log, tr, fetchImpl = fetch, now = Date.now, delay 
           if (stopped) break;
           const res = await fetchImpl(url(appid), { signal: AbortSignal.timeout(30000) });
           if (!res.ok) throw new Error(tr('торговая площадка ответила {0}', res.status));
-          cache.prices[appid] = { at: now(), avg: average(await res.json()) };
-          store.save(file, cache);
+          const avg = average(await res.json());
+          if (stopped) break;
+          cache.prices[appid] = { at: now(), avg };
+          store.saveSoon(file, cache);
+          rev++;
           await pause(delay);
         }
       } catch (e) {
@@ -54,6 +58,7 @@ function createMarket({ file, log, tr, fetchImpl = fetch, now = Date.now, delay 
         log(tr('Не удалось получить цены карточек: {0}', e.message));
       }
       busy = false;
+      rev++;
     },
     stop() { stopped = true; },
   };

@@ -8,11 +8,10 @@ const CHECK_MS = 10 * 60 * 1000;      // как часто проверять о
 const RETRY_MS = 60 * 1000;          // первая пауза после ошибки, дальше удваивается
 const RETRY_MAX_MS = 30 * 60 * 1000;
 const GAP_MIN = 1;                   // разрыв между тиками больше минуты: компьютер спал
-const STUCK_MS = 6 * 60 * 60 * 1000;  // нет выпадений столько времени: игра уходит в конец очереди
 
 /** Разбор одной страницы /badges. Бросает ошибку, если это не страница значков. */
 function parseBadges(html) {
-  if (!/badge_row|badges_sheet|profile_small_header/.test(html) || /g_steamID = false/.test(html)) {
+  if (!/badge_row|badges_sheet/.test(html) || /g_steamID\s*=\s*false/.test(html)) {
     throw new Error('Steam не отдал страницу значков (сессия истекла или лимит запросов)');
   }
   const games = [];
@@ -48,8 +47,12 @@ class Farmer extends EventEmitter {
     this.nextCheck = 0;
     this.failures = 0;
     this.lastTick = now();
+    this.session = 0;
+    this.checkId = 0;
     this.busy = false;
     this.checked = false;       // получен ли хотя бы раз список карточек
+    this.fresh = false;         // есть непросмотренный результат проверки карточек
+    this.solo = false;          // «все сразу» ничего не даёт: пробуем по одной
     this.logs = [];
   }
 
@@ -64,6 +67,7 @@ class Farmer extends EventEmitter {
   }
 
   setOnline(value) {
+    if (!value) this.invalidate();
     this.online = value;
     this.playing = [];          // после переподключения Steam ничего не помнит
     if (value) this.apply();
@@ -79,10 +83,12 @@ class Farmer extends EventEmitter {
 
   setMode(mode) {
     if (!['off', 'idle', 'cards'].includes(mode)) return;
+    this.checkId++;
+    this.busy = false;
     this.settings.mode = mode;
     this.save();
     this.log(this.tr({ off: 'Фарм остановлен', idle: 'Запущен фарм часов', cards: 'Запущен фарм карточек' }[mode]));
-    if (mode === 'cards') { this.nextCheck = 0; this.checked = false; }
+    if (mode === 'cards') { this.nextCheck = 0; this.checked = false; this.solo = false; }
     this.apply();
   }
 
@@ -94,8 +100,10 @@ class Farmer extends EventEmitter {
     if (s.mode === 'cards') {
       const warm = s.warmHours * 60;
       const queue = this.candidates();
-      if (s.parallel && queue.length) return queue.slice(0, max).map(g => g.appid);
-      const ready = queue.find(g => this.minutes(g.appid) >= warm);
+      if (s.parallel && !this.solo && queue.length) return queue.slice(0, max).map(g => g.appid);
+      // Пока есть игры, которым ещё не давали шанса, отложенные ждут своей очереди.
+      const untried = queue.some(g => !g.stuckAt);
+      const ready = queue.find(g => this.minutes(g.appid) >= warm && !(untried && g.stuckAt));
       if (ready) return [ready.appid];
       if (queue.length) return queue.slice(0, max).map(g => g.appid);
       if (!(this.checked && s.idleAfterCards)) return [];
@@ -110,18 +118,45 @@ class Farmer extends EventEmitter {
     return Math.min(this.settings.maxGames || MAX_GAMES, this.settings.title ? MAX_GAMES - 1 : MAX_GAMES);
   }
 
-  /** Очередь без чёрного списка; если есть приоритетные игры, то только они. */
+  /** Очередь без чёрного списка; пока приоритетные игры дают карточки, то только они. */
   candidates() {
     const s = this.settings;
     const list = this.sorted().filter(g => !s.blacklist.includes(g.appid));
-    const top = list.filter(g => s.priority.includes(g.appid));
+    const top = list.filter(g => s.priority.includes(g.appid) && !g.stuckAt);
     return top.length ? top : list;
+  }
+
+  /**
+   * Игры, долго не дающие карточек, уступают место следующим и встают в конец очереди.
+   * Вызывается только после свежей проверки, чтобы не убрать игру с ещё не замеченным выпадением.
+   */
+  rotate() {
+    const s = this.settings;
+    const limit = (s.rotateHours || 0) * 60;
+    if (!this.fresh || !this.playing.length || s.mode !== 'cards') return;
+    this.fresh = false;
+    if (!limit) return;
+    const running = this.queue.filter(g => this.playing.includes(g.appid));
+    const stuck = running.filter(g => g.idle >= limit);
+    if (!stuck.length) return;
+    const waiting = this.queue.some(g => !this.playing.includes(g.appid) && !s.blacklist.includes(g.appid));
+    if (waiting) {
+      for (const g of stuck) Object.assign(g, { stuckAt: this.now(), idle: 0 });
+      this.log(stuck.length === 1 ? this.tr('«{0}»: долго нет карточек, перехожу к следующей игре', stuck[0].name) :
+        this.tr('Игр без карточек: {0}. Меняю их на следующие', stuck.length));
+    } else if (s.parallel && !this.solo && running.length > 1 && stuck.length === running.length) {
+      // Менять не на что: все игры уже запущены. Остаётся пробовать их по одной.
+      this.solo = true;
+      for (const g of running) g.idle = 0;
+      this.log(this.tr('Все сразу давно ничего не дают, пробую по одной по кругу'));
+    }
+    this.apply();
   }
 
   sorted() {
     const s = this.settings;
     const rank = g => (s.priority.includes(g.appid) ? 0 : 1);
-    return [...this.queue].sort((a, b) => rank(a) - rank(b) || (a.stuckAt || 0) - (b.stuckAt || 0) ||
+    return [...this.queue].sort((a, b) => (a.stuckAt || 0) - (b.stuckAt || 0) || rank(a) - rank(b) ||
       (s.order === 'fewest' ? a.drops - b.drops : 0));
   }
 
@@ -150,7 +185,6 @@ class Farmer extends EventEmitter {
       // Время сна не засчитываем и заново отправляем список игр.
       this.log(this.tr('Был перерыв в работе (сон компьютера), это время не засчитано'));
       this.since = now;
-      for (const g of this.queue) if (g.dropAt) g.dropAt = now;
       this.playing = [];
     } else if (this.online && !this.blocked) {
       for (const id of this.playing) {
@@ -159,6 +193,12 @@ class Farmer extends EventEmitter {
       }
       if (this.playing.length) this.emit('hours', this.playing.length * passed / 60);
       const s = this.settings;
+      // Время без выпадений считаем только после прогрева: раньше карточки и не должны падать.
+      if (s.mode === 'cards') {
+        for (const g of this.queue) {
+          if (this.playing.includes(g.appid) && this.minutes(g.appid) >= s.warmHours * 60) g.idle = (g.idle || 0) + passed;
+        }
+      }
       if (s.mode === 'cards' && s.parallel && s.restartMinutes > 0 && this.playing.length > 1 &&
           now - this.since >= s.restartMinutes * 60000) {
         // Карточки иногда выпадают при закрытии игры. Запустим снова на следующем тике.
@@ -167,14 +207,9 @@ class Farmer extends EventEmitter {
         return;
       }
       if (this.settings.mode === 'cards' && now >= this.nextCheck) await this.checkCards();
-      const current = this.playing.length === 1 && this.queue.find(g => g.appid === this.playing[0]);
-      if (current && this.settings.mode === 'cards' && this.candidates().length > 1 &&
-          now - Math.max(this.since, current.dropAt || 0) > STUCK_MS) {
-        current.stuckAt = now;
-        this.log(this.tr('«{0}»: долго нет карточек, перехожу к следующей игре', current.name));
-      }
     }
     this.apply();
+    this.rotate();
   }
 
   async page(number) {
@@ -189,30 +224,37 @@ class Farmer extends EventEmitter {
 
   async checkCards() {
     if (this.busy || !this.cookies) return;
+    const request = ++this.checkId;
     this.busy = true;
     this.nextCheck = this.now() + (this.settings.checkMinutes ? this.settings.checkMinutes * 60000 : CHECK_MS);
     try {
       const first = await this.page(1);
+      if (request !== this.checkId) return;
       const found = [...first.games];
       for (let p = 2; p <= first.pages; p++) {
         await new Promise(r => setTimeout(r, 1500)); // бережём лимиты Steam
+        if (request !== this.checkId) return;
         found.push(...(await this.page(p)).games);
+        if (request !== this.checkId) return;
       }
       await this.loadLibrary();
+      if (request !== this.checkId) return;
       this.mergeQueue(found.filter(g => g.drops > 0));
       this.failures = 0;
     } catch (err) {
+      if (request !== this.checkId) return;
       const delay = Math.min(RETRY_MS * 2 ** this.failures++, RETRY_MAX_MS);
       this.nextCheck = this.now() + delay;
       this.log(this.tr('Не удалось проверить карточки: {0}. Повтор через {1} мин', this.tr(err.message), delay / 60000));
       if (this.online) { this.cookies = null; this.client.webLogOn(); }
     } finally {
-      this.busy = false;
+      if (request === this.checkId) this.busy = false;
     }
   }
 
   /** Обновляет очередь, сохраняя порядок уже известных игр. */
   mergeQueue(found) {
+    const had = this.checked && this.candidates().length > 0;
     const fresh = new Map(found.map(g => [g.appid, g]));
     const merged = [];
     for (const old of this.queue) {
@@ -220,10 +262,9 @@ class Farmer extends EventEmitter {
       if (!g) { this.log(this.tr('«{0}»: все карточки получены', old.name)); this.emit('drop', old.name, old.drops); continue; }
       if (g.drops < old.drops) {
         this.log(this.tr('«{0}»: выпало карточек: {1}, осталось {2}', old.name, old.drops - g.drops, g.drops));
-        g.dropAt = this.now();
         this.emit('drop', old.name, old.drops - g.drops);
-      } else g.dropAt = old.dropAt;
-      merged.push({ ...old, ...g });
+        merged.push({ ...old, ...g, idle: 0, stuckAt: 0 });
+      } else merged.push({ ...old, ...g });
       fresh.delete(old.appid);
     }
     merged.push(...fresh.values());
@@ -231,23 +272,28 @@ class Farmer extends EventEmitter {
       const total = merged.reduce((n, g) => n + g.drops, 0);
       this.log(total ? this.tr('Найдено карточек к выпадению: {0} в играх: {1}', total, merged.length) : this.tr('Карточек к выпадению нет'));
     }
-    const finished = this.checked && this.queue.length && !merged.length;
     this.queue = merged;
-    if (finished) this.emit('done');
-    this.checked = true;
+    this.checked = this.fresh = true;
+    const left = this.candidates().length;
+    if (had && !left && this.settings.mode === 'cards') this.emit('done');
     this.apply();
+    if (!left && this.settings.mode === 'cards') this.emit('nothing');
   }
 
   loadLibrary() {
+    const session = this.session;
     return new Promise((resolve, reject) => {
       this.client.getUserOwnedApps(this.client.steamID, { includePlayedFreeGames: true }, (err, res) => {
+        if (session !== this.session) return resolve(false);
         if (err) return reject(err);
+        if (!Array.isArray(res?.apps)) return reject(new Error('Missing Steam library data'));
         for (const a of res.apps) {
+          if (!Number.isInteger(a?.appid) || typeof a.name !== 'string') continue;
           // Локальный счётчик может опережать Steam, поэтому берём максимум.
           const minutes = Math.max(a.playtime_forever || 0, this.minutes(a.appid));
           this.library.set(a.appid, { appid: a.appid, name: a.name, minutes, last: a.rtime_last_played || 0 });
         }
-        resolve();
+        resolve(true);
       });
     });
   }
@@ -257,11 +303,20 @@ class Farmer extends EventEmitter {
     if (!this.failures) this.nextCheck = Math.min(this.nextCheck, this.now() + 10000);
   }
 
+  invalidate() {
+    this.session++;
+    this.checkId++;
+    this.busy = false;
+    this.cookies = null;
+    this.nextCheck = 0;
+  }
+
   reset() {
+    this.invalidate();
     this.library.clear();
     this.queue = [];
     this.playing = [];
-    this.online = this.blocked = this.checked = false;
+    this.online = this.blocked = this.checked = this.fresh = this.solo = false;
     this.cookies = null;
     this.nextCheck = this.failures = 0;
   }

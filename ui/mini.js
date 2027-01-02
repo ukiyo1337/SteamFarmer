@@ -21,4 +21,5 @@ for (const b of document.querySelectorAll('[data-mode]')) b.onclick = () => wind
 $('open').onclick = () => window.farmer.action('show');
 $('close').onclick = () => window.farmer.action('settings', { mini: false });
 refresh();
-setInterval(refresh, 2000);
+window.farmer.onChange(refresh);
+setInterval(refresh, 30000);

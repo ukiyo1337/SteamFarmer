@@ -3,14 +3,15 @@
 <head>
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: https://*.steamstatic.com https://steamcdn-a.akamaihd.net">
-<title>Steam Farmer</title>
+<title>SteamFarmer</title>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<svg class="sprite" aria-hidden="true"><symbol id="i-home" viewBox="0 0 24 24"><path d="M3 11l9-7 9 7M5 10v10h14V10M10 20v-6h4v6"/></symbol><symbol id="i-games" viewBox="0 0 24 24"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"/></symbol><symbol id="i-trophy" viewBox="0 0 24 24"><path d="M7 4h10v5a5 5 0 0 1-10 0zM7 6H4c0 3 1 4 3 4M17 6h3c0 3-1 4-3 4M12 14v4M8 20h8"/></symbol><symbol id="i-cards" viewBox="0 0 24 24"><path d="M8 3h11v15H8zM5 7v14h11"/></symbol><symbol id="i-dice" viewBox="0 0 24 24"><path d="M5 4h14a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1zM8.5 8.5h.01M15.5 8.5h.01M12 12h.01M8.5 15.5h.01M15.5 15.5h.01"/></symbol><symbol id="i-heart" viewBox="0 0 24 24"><path d="M12 20S3 14.5 3 8.8A4.8 4.8 0 0 1 12 6a4.8 4.8 0 0 1 9 2.8C21 14.5 12 20 12 20z"/></symbol><symbol id="i-friends" viewBox="0 0 24 24"><path d="M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM2.5 20c0-4 3-6 6.5-6s6.5 2 6.5 6M16 4.5a3.5 3.5 0 0 1 0 6.5M18 14.5c2.2.8 3.5 2.6 3.5 5.5"/></symbol><symbol id="i-settings" viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9M15 5v4M9 15v4"/></symbol><symbol id="i-clock" viewBox="0 0 24 24"><path d="M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 7v5l4 2"/></symbol><symbol id="i-star" viewBox="0 0 24 24"><path d="M12 3l2.7 5.6 6.1.8-4.5 4.2 1.1 6-5.4-3-5.4 3 1.1-6-4.5-4.2 6.1-.8z"/></symbol><symbol id="i-layers" viewBox="0 0 24 24"><path d="M12 3l9 5-9 5-9-5zM3 13l9 5 9-5"/></symbol><symbol id="i-share" viewBox="0 0 24 24"><path d="M12 15V4M8 8l4-4 4 4M5 12v8h14v-8"/></symbol><symbol id="i-key" viewBox="0 0 24 24"><path d="M9 15a5 5 0 1 1 4.6-3L21 19v2h-4v-2h-2v-2h-2l-.8-.8"/></symbol><symbol id="i-stop" viewBox="0 0 24 24"><path d="M7 7h10v10H7z"/></symbol><symbol id="i-window" viewBox="0 0 24 24"><path d="M3 5h18v14H3zM12 12h7v5h-7z"/></symbol><symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.4-5.7M20 3v4h-4"/></symbol></svg>
+<svg class="sprite" aria-hidden="true"><symbol id="i-search" viewBox="0 0 24 24"><path d="M10.5 17a6.5 6.5 0 1 0 0-13 6.5 6.5 0 0 0 0 13zM15.5 15.5L20 20"/></symbol><symbol id="i-home" viewBox="0 0 24 24"><path d="M3 11l9-7 9 7M5 10v10h14V10M10 20v-6h4v6"/></symbol><symbol id="i-games" viewBox="0 0 24 24"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"/></symbol><symbol id="i-trophy" viewBox="0 0 24 24"><path d="M7 4h10v5a5 5 0 0 1-10 0zM7 6H4c0 3 1 4 3 4M17 6h3c0 3-1 4-3 4M12 14v4M8 20h8"/></symbol><symbol id="i-cards" viewBox="0 0 24 24"><path d="M8 3h11v15H8zM5 7v14h11"/></symbol><symbol id="i-dice" viewBox="0 0 24 24"><path d="M5 4h14a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1zM8.5 8.5h.01M15.5 8.5h.01M12 12h.01M8.5 15.5h.01M15.5 15.5h.01"/></symbol><symbol id="i-heart" viewBox="0 0 24 24"><path d="M12 20S3 14.5 3 8.8A4.8 4.8 0 0 1 12 6a4.8 4.8 0 0 1 9 2.8C21 14.5 12 20 12 20z"/></symbol><symbol id="i-friends" viewBox="0 0 24 24"><path d="M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM2.5 20c0-4 3-6 6.5-6s6.5 2 6.5 6M16 4.5a3.5 3.5 0 0 1 0 6.5M18 14.5c2.2.8 3.5 2.6 3.5 5.5"/></symbol><symbol id="i-settings" viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9M15 5v4M9 15v4"/></symbol><symbol id="i-clock" viewBox="0 0 24 24"><path d="M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 7v5l4 2"/></symbol><symbol id="i-star" viewBox="0 0 24 24"><path d="M12 3l2.7 5.6 6.1.8-4.5 4.2 1.1 6-5.4-3-5.4 3 1.1-6-4.5-4.2 6.1-.8z"/></symbol><symbol id="i-layers" viewBox="0 0 24 24"><path d="M12 3l9 5-9 5-9-5zM3 13l9 5 9-5"/></symbol><symbol id="i-share" viewBox="0 0 24 24"><path d="M12 15V4M8 8l4-4 4 4M5 12v8h14v-8"/></symbol><symbol id="i-key" viewBox="0 0 24 24"><path d="M9 15a5 5 0 1 1 4.6-3L21 19v2h-4v-2h-2v-2h-2l-.8-.8"/></symbol><symbol id="i-stop" viewBox="0 0 24 24"><path d="M7 7h10v10H7z"/></symbol><symbol id="i-window" viewBox="0 0 24 24"><path d="M3 5h18v14H3zM12 12h7v5h-7z"/></symbol><symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.4-5.7M20 3v4h-4"/></symbol></svg>
 <div class="drag"></div>
 <aside class="side">
-  <div class="brand"><img src="icon.png" alt=""><strong>Steam Farmer</strong></div>
+  <div class="brand"><img src="icon.png" alt=""><strong>SteamFarmer</strong></div>
+  <button id="quickBtn" title="Быстрый поиск (Ctrl+K)"><svg aria-hidden="true"><use href="#i-search"/></svg><span>Поиск</span><kbd>Ctrl+K</kbd></button>
   <nav>
     <button data-tab="home" title="Обзор" class="on"><svg aria-hidden="true"><use href="#i-home"/></svg><span>Обзор</span></button>
     <button data-tab="games" title="Библиотека"><svg aria-hidden="true"><use href="#i-games"/></svg><span>Библиотека</span></button>
@@ -178,12 +179,54 @@
 
     <div data-page="deals" hidden>
       <div class="bar">
-        <div id="dealsShow" class="tabs"><button data-show="sale" class="on">Со скидкой</button><button data-show="all">Весь список</button><button data-show="calendar">Календарь</button></div>
-        <button id="dealsRefresh">Обновить</button>
+        <div id="dealsShow" class="tabs">
+          <button data-show="all" class="on">Весь список</button><button data-show="sale">Со скидкой</button>
+          <button data-show="pinned">Избранное</button><button data-show="calendar">Календарь</button>
+        </div>
+        <button id="dealsSource">История цен</button><button id="dealsRefresh">Обновить</button>
+      </div>
+      <div class="bar wishControls">
+        <input type="search" id="wishQuery" placeholder="Название или AppID" aria-label="Название или AppID">
+        <select id="wishFilter" aria-label="Фильтр">
+          <option value="all">Все цены и игры</option>
+          <option value="newHistorical">Новый исторический минимум</option><option value="historical">Исторический минимум</option>
+          <option value="tracked">Минимум за время наблюдения</option><option value="dropped">Цена снизилась</option>
+          <option value="target">С целью по цене</option><option value="reached">Цель достигнута</option>
+          <option value="released">Уже вышли</option><option value="soon">Скоро выйдут</option>
+          <option value="games">Без DLC</option><option value="dlc">Только DLC</option>
+        </select>
+        <select id="wishDiscount" aria-label="Минимальная скидка">
+          <option value="0">Любая скидка</option><option value="25">≥ 25%</option><option value="50">≥ 50%</option><option value="70">≥ 70%</option><option value="80">≥ 80%</option><option value="90">≥ 90%</option>
+        </select>
+        <label class="bar"><input id="wishBudget" type="number" min="0" step="0.01" placeholder="До" aria-label="Максимальная цена"><span id="wishUnit"></span></label>
+        <select id="wishSort" aria-label="Сортировка">
+          <option value="discount">Больше скидка</option><option value="low">Сначала дешевле</option><option value="high">Сначала дороже</option>
+          <option value="savings">Больше экономия</option><option value="name">По названию</option><option value="release">Сначала новые</option>
+        </select>
+        <button id="wishReset">Сбросить</button>
       </div>
       <p id="dealsInfo" class="mute"></p>
       <div id="dealsList" class="rows"></div>
     </div>
+    <dialog id="wishSource">
+      <h2>История цен</h2>
+      <p>SteamFarmer запоминает изменения цены с начала наблюдения. Для сравнения с историческим минимумом укажите его в карточке игры или подключите IsThereAnyDeal.</p>
+      <p class="mute">При подключении IsThereAnyDeal получит ваш ключ API, регион и идентификаторы игр. Сравниваются только цены Steam в той же валюте.</p>
+      <label>IsThereAnyDeal API key<input type="password" autocomplete="off" id="wishKey" maxlength="512"></label>
+      <p id="wishSyncStatus"></p>
+      <div class="bar"><button id="wishSaveKey" class="primary">Подключить</button><button id="wishSync">Синхронизировать</button><button id="wishRemoveKey">Удалить ключ</button><button id="wishSourceClose">Закрыть</button></div>
+    </dialog>
+    <dialog id="wishDetail">
+      <div class="bar"><h2 id="wishName"></h2><button id="wishClose" aria-label="Закрыть">×</button></div>
+      <p id="wishSummary"></p>
+      <div id="wishChart"></div>
+      <div class="wishFields">
+        <label>Цель по цене<input type="number" step="0.01" min="0" max="99999.99" id="wishGoal"></label>
+        <label>Исторический минимум вручную<input type="number" step="0.01" min="0" max="10000000" id="wishReference"></label>
+      </div>
+      <p class="mute">Укажите цену для своего региона. Ручное значение имеет приоритет. Очистите поле для сброса.</p>
+      <div class="bar"><button id="wishHistory">SteamDB ↗</button><button id="wishSteam">Steam ↗</button><button id="wishSave" class="primary">Сохранить</button></div>
+    </dialog>
 
     <div data-page="friends" hidden>
       <p id="friendsInfo" class="mute"></p>
@@ -219,6 +262,8 @@
         <label class="opt">Перезапуск игр в режиме «все сразу», минут<small>0 выключает перезапуск</small><input type="number" data-set="restartMinutes" min="0" max="120" step="1"></label>
         <label class="opt">Прогрев при фарме по одной, часов<small>0 выключает прогрев</small><input type="number" data-set="warmHours" min="0" max="10" step="0.5"></label>
         <label class="opt">После карточек фармить часы<input type="checkbox" data-set="idleAfterCards"></label>
+        <label class="opt">Менять игру без выпадений через, часов<small>0 выключает смену</small><input type="number" data-set="rotateHours" min="0" max="24" step="0.5"></label>
+        <label class="opt" id="powerBox">Когда фарм закончится<small>действует один раз</small><select data-set="afterFarm"><option value="none">ничего не делать</option><option value="sleep">усыпить компьютер</option><option value="shutdown">выключить компьютер</option></select></label>
       </div>
       <div class="block">
         <h3>Достижения</h3>
@@ -238,6 +283,7 @@
       <div class="block">
         <h3>Уведомления</h3>
         <label class="opt">Уведомления<input type="checkbox" data-set="notify"></label>
+        <button id="testNotification">Проверка уведомлений</button>
         <label class="opt">О выпавших карточках<input type="checkbox" data-set="notifyDrops"></label>
         <label class="opt">Об окончании фарма и таймере<input type="checkbox" data-set="notifyDone"></label>
         <label class="opt">О скидках из списка желаемого<input type="checkbox" data-set="notifyDeals"></label>
@@ -260,6 +306,27 @@
         <div class="bar"><span id="updateText" class="mute"></span><button id="updateCheck">Проверить обновления</button><button id="updateInstall" class="primary" hidden>Перезапустить и обновить</button></div>
         <p class="mute">Клавиши: Ctrl+1…8 переключают разделы, Ctrl+F открывает поиск.</p>
         <div class="bar"><button id="logout">Выйти из аккаунта</button><button id="quit">Закрыть приложение</button></div>
+      </div>
+      <div class="block">
+        <h3>Разделы в меню</h3>
+        <label class="opt">Достижения<input type="checkbox" data-section="ach"></label>
+        <label class="opt">Карточки<input type="checkbox" data-section="cards"></label>
+        <label class="opt">Во что поиграть<input type="checkbox" data-section="play"></label>
+        <label class="opt">Желаемое<input type="checkbox" data-section="deals"></label>
+        <label class="opt">Друзья<input type="checkbox" data-section="friends"></label>
+      </div>
+      <div class="block">
+        <h3>Уведомления в Telegram</h3>
+        <div id="tgSetup">
+          <p class="mute">Создайте бота у @BotFather, вставьте сюда его ключ, напишите боту любое сообщение и нажмите «Подключить».</p>
+          <div class="bar"><input id="tgToken" type="password" placeholder="Ключ бота" autocomplete="off"><button id="tgConnect">Подключить</button></div>
+        </div>
+        <div id="tgDone" hidden><p id="tgName"></p><div class="bar"><button id="tgTest">Отправить проверку</button><button id="tgOff">Отключить</button></div></div>
+      </div>
+      <div class="block">
+        <h3>Резервная копия</h3>
+        <p class="mute">Настройки, наборы, заметки и цели. Вход в Steam и ключ бота в копию не попадают.</p>
+        <div class="bar"><button id="backupSave">Сохранить копию</button><button id="backupLoad">Восстановить из копии</button></div>
       </div>
       <details class="block journal"><summary>Журнал</summary><div id="log"></div></details>
       </div>
@@ -296,15 +363,21 @@
 <dialog id="accounts"><h3>Аккаунты</h3>
   <p class="mute">Одновременно фармит один аккаунт. При переключении остальные останавливаются.</p>
   <div id="accountList"></div>
+  <label class="check"><input type="checkbox" id="accountQueue">Когда карточки кончатся, переходить к следующему аккаунту</label>
   <form method="dialog"><button>Закрыть окно</button><button id="accountAdd" type="button" class="primary">Добавить аккаунт</button></form></dialog>
 <dialog id="share" class="wide"><h3>Карточка библиотеки</h3>
   <canvas id="shareCanvas" width="1200" height="630"></canvas>
   <form method="dialog"><button>Закрыть окно</button><button id="shareCopy" type="button">Копировать</button><button id="shareSave" type="button" class="primary">Сохранить PNG</button></form></dialog>
+<dialog id="quick" aria-label="Быстрый поиск">
+  <input id="quickInput" placeholder="Игра или раздел" autocomplete="off" spellcheck="false">
+  <div id="quickList"></div>
+  <p class="mute">Стрелки выбирают, Enter запускает игру или открывает раздел, Esc закрывает.</p></dialog>
 <dialog id="ask"><p id="askText"></p><form method="dialog"><button value="no">Отмена</button><button value="yes" class="primary" id="askYes"></button></form></dialog>
 <script src="i18n.js"></script>
 <script src="common.js"></script>
 <script src="app.js"></script>
 <script src="ach.js"></script>
+<script src="wishlist.js"></script>
 <script src="discover.js"></script>
 <script src="extra.js"></script>
 </body>

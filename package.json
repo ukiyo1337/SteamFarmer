@@ -1,11 +1,12 @@
 {
   "name": "steam-farmer",
   "productName": "SteamFarmer",
-  "version": "8.0.0",
+  "version": "8.2.1",
   "main": "src/main.js",
   "scripts": {
     "start": "electron .",
     "test": "node --test test/*.test.js",
+    "build:msi": "electron-builder --config builder.config.js --win --x64 --dir --publish never && python packaging/windows.py",
     "build": "electron-builder --config builder.config.js --win --publish never",
     "release": "electron-builder --config builder.config.js --win --publish always"
   },

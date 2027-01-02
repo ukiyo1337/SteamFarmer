@@ -12,6 +12,7 @@ const i18n = require('../ui/i18n');
 const achievements = require('./achievements');
 const achstate = require('./achstate');
 const { createDeals } = require('./deals');
+const { createFeed } = require('./feed');
 const { createMarket } = require('./market');
 const { friendsInGame } = require('./friends');
 const { createCatalog } = require('./catalog');
@@ -27,13 +28,19 @@ const defaults = {
   startTab: 'home', startMode: 'last', startHidden: false, checkMinutes: 10, maxGames: 32, autoUpdate: true,
   mini: false, miniPos: null, miniOpacity: 100, notifyDrops: true, notifyDone: true, notifyAch: true,
   achOrder: 'natural', achScan: true, achExclude: [], cardSize: 'medium', notifyDeals: true, priceCurrency: 'auto', guideSeen: false, achWindow: false, achFrom: '10:00', achTo: '23:00',
-  accent: 'auto', presets: [], stopAt: 0, favorites: [],
+  accent: 'auto', presets: [], stopAt: 0, favorites: [], rotateHours: 2, afterFarm: 'none', hidden: [],
 };
+
+// Разделы, которые можно убрать из меню.
+const HIDEABLE = ['ach', 'cards', 'play', 'deals', 'friends'];
+// Не переносятся в резервную копию: текущее состояние и разовые действия.
+const NOT_BACKED_UP = ['mode', 'stopAt', 'miniPos', 'afterFarm'];
 
 const ACCENTS = ['auto', 'sage', 'sand', 'rose', 'lavender', 'sky', 'custom'];
 const CHOICES = {
   lang: ['ru', 'uk', 'en'], theme: ['graphite', 'black', 'sand', 'sage', 'mocha', 'plum', 'mist', 'light'],
   startTab: ['home', 'games', 'ach', 'cards', 'play', 'deals', 'friends'], startMode: ['last', 'off', 'cards', 'idle'], achOrder: ['game', 'natural'], cardSize: ['small', 'medium', 'large'], priceCurrency: ['auto', 'usd', 'eur', 'uah', 'kzt', 'pln', 'gbp', 'rub'],
+  afterFarm: ['none', 'sleep', 'shutdown'],
 };
 
 // Коды EPurchaseResult, которые встречаются при активации ключей.
@@ -48,23 +55,70 @@ const systemLang = locale => {
   return code === 'uk' ? 'uk' : ['ru', 'be', 'kk'].includes(code) ? 'ru' : 'en';
 };
 
+const ids = list => [...new Set(list.filter(id => Number.isSafeInteger(id) && id > 0))].slice(0, 5000);
+const time = t => /^([01]\d|2[0-3]):[0-5]\d$/.test(t);
+const checks = {
+  hidden: Array.isArray, selected: Array.isArray, priority: Array.isArray, blacklist: Array.isArray, favorites: Array.isArray, achExclude: Array.isArray,
+  order: v => ['default', 'fewest'].includes(v), from: time, to: time,
+  title: v => typeof v === 'string', replyText: v => typeof v === 'string',
+  ...Object.fromEntries(Object.entries(CHOICES).map(([k, list]) => [k, v => list.includes(v)])),
+  accentColor: v => /^#[0-9a-f]{6}$/i.test(v), scale: v => v >= 70 && v <= 150, miniOpacity: v => v >= 30 && v <= 100,
+  checkMinutes: v => v >= 5 && v <= 120, maxGames: v => Number.isInteger(v) && v >= 1 && v <= 32,
+  achFrom: time, achTo: time,
+  accent: v => ACCENTS.includes(v),
+  warmHours: v => v >= 0 && v <= 10, restartMinutes: v => v >= 0 && v <= 120, rotateHours: v => v >= 0 && v <= 24,
+};
+
+const recordObject = value => value !== null && typeof value === 'object' && !Array.isArray(value);
+const validSetting = (key, value) => typeof value === typeof defaults[key] &&
+  (typeof value !== 'number' || Number.isFinite(value)) && (!checks[key] || checks[key](value));
+const validId = key => /^[1-9]\d*$/.test(key) && Number.isSafeInteger(Number(key));
+function validBackup(data) {
+  if (data?.app !== 'steam-farmer' || data.format !== 1 || !recordObject(data.settings)) return false;
+  const { targets, presets } = data.settings;
+  if (!recordObject(targets) || !Array.isArray(presets) || !recordObject(data.meta) || !recordObject(data.priceTargets)) return false;
+  for (const [key,value] of Object.entries(data.settings)) {
+    if (Object.hasOwn(defaults,key) && !NOT_BACKED_UP.includes(key) && !validSetting(key,value)) return false;
+  }
+  return Object.entries(targets).every(([id,h]) => validId(id) && Number.isFinite(h) && h > 0 && h < 100000) &&
+    presets.every(p => typeof p?.name === 'string' && Array.isArray(p.ids) && p.ids.every(Number.isSafeInteger)) &&
+    Object.entries(data.meta).every(([id,m]) => validId(id) && recordObject(m) && typeof m.note === 'string' &&
+      Array.isArray(m.tags) && m.tags.every(t => typeof t === 'string')) &&
+    Object.entries(data.priceTargets).every(([key,v]) => /^[A-Z]{2}:\d+$/.test(key) && Number.isSafeInteger(v) && v > 0);
+}
+
 /** vault шифрует токен средствами системы (в Windows это DPAPI). */
 function createService({ dir, vault, locale = 'ru' }) {
   fs.mkdirSync(dir, { recursive: true });
   const file = path.join(dir, 'data.json');
-  const saved = store.load(file) || {};
-  const settings = { ...defaults, lang: systemLang(locale), ...saved.settings };
+  const saved = store.load(file, v => recordObject(v) && (v.settings === undefined || recordObject(v.settings))) || {};
+  const settings = { ...structuredClone(defaults), lang: systemLang(locale) };
+  for (const [key,value] of Object.entries(saved.settings || {})) {
+    if (Object.hasOwn(defaults,key) && validSetting(key,value)) settings[key] = value;
+  }
+  if (!recordObject(settings.targets)) settings.targets = {};
+  settings.hidden = HIDEABLE.filter(tab => settings.hidden.includes(tab));
+  for (const key of ['selected','blacklist','priority','favorites','achExclude']) settings[key] = ids(settings[key]);
+  settings.selected = settings.selected.slice(0, MAX_GAMES);
+  settings.presets = Array.isArray(settings.presets) ? settings.presets.filter(p => typeof p?.name === 'string' && Array.isArray(p.ids)) : [];
+  if (!Array.isArray(settings.miniPos) || settings.miniPos.length !== 2 || !settings.miniPos.every(Number.isInteger)) settings.miniPos = null;
+  if (!['off','idle','cards'].includes(settings.mode)) settings.mode = 'off';
   // Подсказку для новичков не показываем тем, кто уже пользовался программой.
   if (saved.settings && saved.settings.guideSeen === undefined) settings.guideSeen = true;
   // Цвета и темы прошлого оформления заменяются новыми.
   if (!ACCENTS.includes(settings.accent)) settings.accent = defaults.accent;
   if (!CHOICES.theme.includes(settings.theme)) settings.theme = defaults.theme;
   if (!CHOICES.startTab.includes(settings.startTab)) settings.startTab = defaults.startTab;
+  // Выключение компьютера заказывается на один раз и после перезапуска не действует.
+  settings.afterFarm = 'none';
   if (settings.startMode !== 'last') settings.mode = settings.startMode;
-  const meta = saved.meta || {};
+  const meta = recordObject(saved.meta) ? saved.meta : {};
+  for (const [id,m] of Object.entries(meta)) if (!validId(id) || !Array.isArray(m?.tags)) delete meta[id];
   let pendingJob = saved.job || null;
   const tr = (s, ...a) => i18n.t(settings.lang, s, ...a);
   const stats = { cards: 0, hours: 0, days: {}, recent: [], ...saved.stats };
+  if (!Array.isArray(stats.recent)) stats.recent = [];
+  if (!recordObject(stats.days)) stats.days = {};
   const session = { startedAt: Date.now(), cards: 0, hours: 0 };
   const profile = { name: '', avatar: '', level: null, balance: null, currency: null };
   let token = null;
@@ -77,8 +131,10 @@ function createService({ dir, vault, locale = 'ru' }) {
   const save = () => {
     if (stopped) return;
     const data = { settings, stats, meta, job: pendingJob };
-    if (token) Object.assign(data, vault.available() ? { secret: vault.encrypt(token) } : { token });
-    store.save(file, data);
+    if (token && vault.available()) {
+      try { data.secret = vault.encrypt(token); } catch { /* Keep the token in memory only. */ }
+    }
+    store.saveSoon(file, data);
   };
 
   const client = new SteamUser({ autoRelogin: true, renewRefreshTokens: true, dataDirectory: path.join(dir, 'steam-data') });
@@ -87,10 +143,13 @@ function createService({ dir, vault, locale = 'ru' }) {
   const replied = new Set();
   const catalog = createCatalog({ file: path.join(dir, 'cache.json'), client, tr, log: t => farmer.log(t), currency: () => settings.priceCurrency });
   const refreshCatalog = async () => {
+    const generation = farmer.session;
     await catalog.refreshArt([...farmer.library.keys()]);
+    if (generation !== farmer.session) return;
     await catalog.refreshAdded(client.licenses);
+    if (generation !== farmer.session) return;
     await catalog.refresh([...farmer.library.keys()]);
-    if (settings.achScan) scanAchievements();
+    if (generation === farmer.session && settings.achScan) scanAchievements();
   };
   const achStatus = id => achstate.status(catalog.ach(id), catalog.scan(id), settings.achExclude.includes(id));
   const record = (appid, list, refused = catalog.scan(appid)?.refused || 0) => {
@@ -130,7 +189,8 @@ function createService({ dir, vault, locale = 'ru' }) {
     const key = [d.getFullYear(), d.getMonth() + 1, d.getDate()].map(n => String(n).padStart(2, '0')).join('-');
     return (stats.days[key] ||= { cards: 0, hours: 0 });
   };
-  const notify = (text, kind) => { if (settings.notify && settings[kind] !== false) events.emit('notify', text); };
+  // Общий выключатель относится к всплывающим окнам, Telegram получает выбранные виды событий всегда.
+  const notify = (text, kind) => { if (settings[kind] !== false) events.emit('notify', text, settings.notify); };
   farmer.on('hours', h => { stats.hours += h; session.hours += h; day().hours += h; });
   farmer.on('drop', (name, count) => {
     stats.cards += count;
@@ -140,7 +200,8 @@ function createService({ dir, vault, locale = 'ru' }) {
     save();
     notify(tr('{0}: получено карточек: {1}', name, count), 'notifyDrops');
   });
-  farmer.on('done', () => notify(tr('Все карточки получены'), 'notifyDone'));
+  farmer.on('done', () => { notify(tr('Все карточки получены'), 'notifyDone'); events.emit('cardsDone'); });
+  farmer.on('nothing', () => events.emit('nothingLeft'));
 
   const setProfile = user => {
     if (user.player_name) profile.name = user.player_name;
@@ -150,10 +211,17 @@ function createService({ dir, vault, locale = 'ru' }) {
   const connect = () => {
     clearTimeout(retry);
     status = 'connecting';
-    client.logOn({ refreshToken: token, machineName: 'Steam Farmer' });
+    client.logOn({ refreshToken: token, machineName: 'SteamFarmer' });
   };
 
+  const pricesFile = path.join(dir,'price-source.json');
+  let priceKey = '';
+  try {
+    const stored = store.load(pricesFile);
+    if (stored?.secret) priceKey = vault.decrypt(stored.secret);
+  } catch {}
   const deals = createDeals({
+    getKey: () => priceKey,
     file: path.join(dir, 'deals.json'), tr, log: t => farmer.log(t), notify: t => notify(t, 'notifyDeals'),
   });
   // Страна магазина: по выбранной валюте, иначе по валюте кошелька.
@@ -191,7 +259,9 @@ function createService({ dir, vault, locale = 'ru' }) {
     persist: data => { pendingJob = data; save(); },
     window: () => (settings.achWindow ? { from: settings.achFrom, to: settings.achTo } : null),
     async onGame(appid, result) {
+      const generation = farmer.session;
       const game = await achievements.read(client, appid);
+      if (stopped || generation !== farmer.session) return;
       if (game.list.length) record(appid, game.list, result?.refused || undefined);
     },
     onReject(appid) {
@@ -199,6 +269,8 @@ function createService({ dir, vault, locale = 'ru' }) {
     },
   });
   client.on('loggedOn', () => {
+    if (stopped || !token) { client.logOff(); return; }
+    const generation = farmer.session;
     status = 'online';
     persona();
     farmer.log(tr('Подключено к Steam'));
@@ -206,28 +278,33 @@ function createService({ dir, vault, locale = 'ru' }) {
     const me = client.steamID.getSteamID64();
     client.getPersonas([client.steamID], (err, list) => {
       const user = !err && list?.[me];
-      if (user) setProfile(user);
+      if (user && generation === farmer.session) setProfile(user);
     });
-    client.getSteamLevels([client.steamID], (err, levels) => { if (!err) profile.level = levels?.[me] ?? null; });
-    farmer.loadLibrary().then(() => { farmer.apply(); refreshCatalog(); jobs.resume(pendingJob); })
+    client.getSteamLevels([client.steamID], (err, levels) => { if (!err && generation === farmer.session) profile.level = levels?.[me] ?? null; });
+    farmer.loadLibrary().then(loaded => { if (!loaded || generation !== farmer.session) return; farmer.apply(); refreshCatalog(); jobs.resume(pendingJob); })
       .catch(e => farmer.log(tr('Не удалось получить библиотеку: {0}', e.message)));
   });
   // Профиль может прийти и позже, отдельным событием.
   client.on('user', (id, user) => { if (client.steamID && String(id) === client.steamID.getSteamID64()) setProfile(user); });
-  client.on('accountInfo', name => { account = name; });
+  client.on('accountInfo', name => { if (!stopped && token) account = name; });
   client.on('wallet', (has, currency, balance) => {
+    if (stopped || !token) return;
     Object.assign(profile, has ? { balance, currency: SteamUser.ECurrencyCode[currency] } : { balance: null });
   });
-  client.on('webSession', (_id, cookies) => { farmer.cookies = cookies; });
+  client.on('webSession', (_id, cookies) => { if (!stopped && token) farmer.cookies = cookies; });
   client.on('playingState', blocked => farmer.setBlocked(blocked));
   client.on('newItems', () => farmer.newItems());
-  client.on('refreshToken', t => { token = t; save(); });
+  client.on('refreshToken', t => { if (!stopped && token) { token = t; save(); } });
   client.on('disconnected', () => {
+    if (stopped || !token) return;
+    clearTimeout(retry);
     status = 'connecting';
     farmer.setOnline(false);
     farmer.log(tr('Связь со Steam потеряна, переподключаюсь'));
   });
   client.on('error', err => {
+    if (stopped || !token) return;
+    clearTimeout(retry);
     farmer.setOnline(false);
     farmer.log(tr('Ошибка Steam: {0}', err.message));
     const R = SteamUser.EResult;
@@ -243,7 +320,7 @@ function createService({ dir, vault, locale = 'ru' }) {
   client.chat.on('friendMessage', message => {
     const from = String(message.steamid_friend);
     // Не чаще одного ответа каждому собеседнику за запуск.
-    if (!settings.autoReply || !settings.replyText || !farmer.playing.length || replied.has(from)) return;
+    if (stopped || !token || !settings.autoReply || !settings.replyText || !farmer.playing.length || replied.has(from)) return;
     replied.add(from);
     client.chat.sendFriendMessage(message.steamid_friend, tr(settings.replyText)).catch(() => replied.delete(from));
     farmer.log(tr('Отправлен автоответ на сообщение'));
@@ -278,36 +355,26 @@ function createService({ dir, vault, locale = 'ru' }) {
     }
   }
 
-  const ids = list => [...new Set(list.filter(Number.isInteger))].slice(0, 5000);
-  const time = t => /^([01]\d|2[0-3]):[0-5]\d$/.test(t);
-  const checks = {
-    selected: Array.isArray, priority: Array.isArray, blacklist: Array.isArray, favorites: Array.isArray, achExclude: Array.isArray,
-    order: v => ['default', 'fewest'].includes(v), from: time, to: time,
-    title: v => typeof v === 'string', replyText: v => typeof v === 'string',
-    ...Object.fromEntries(Object.entries(CHOICES).map(([k, list]) => [k, v => list.includes(v)])),
-    accentColor: v => /^#[0-9a-f]{6}$/i.test(v), scale: v => v >= 70 && v <= 150, miniOpacity: v => v >= 30 && v <= 100,
-    checkMinutes: v => v >= 5 && v <= 120, maxGames: v => Number.isInteger(v) && v >= 1 && v <= 32,
-    achFrom: time, achTo: time,
-    accent: v => ACCENTS.includes(v),
-    warmHours: v => v >= 0 && v <= 10, restartMinutes: v => v >= 0 && v <= 120,
-  };
-
   const actions = {
     login: startLogin,
     logout() {
       cancelLogin();
       clearTimeout(retry);
-      if (client.steamID) client.logOff();
+      token = null;
+      if (client.steamID || status === 'connecting') { try { client.logOff(); } catch {} }
       jobs.cancel();
       stopScan();
       pendingJob = null;
       catalog.reset();
       deals.reset();
+      priceKey = '';
+      try { store.save(pricesFile, {}); } catch {}
       market.stop();
       gameNames.clear();
-      token = account = null;
+      account = null;
       status = 'logged-out';
       settings.mode = 'off';
+      settings.afterFarm = 'none';
       settings.stopAt = 0;
       Object.assign(profile, { name: '', avatar: '', level: null, balance: null });
       replied.clear();
@@ -315,11 +382,11 @@ function createService({ dir, vault, locale = 'ru' }) {
       save();
     },
     mode(body) {
-      if (body.mode === 'off') settings.stopAt = 0;
+      if (body.mode === 'off') { settings.stopAt = 0; settings.afterFarm = 'none'; }
       farmer.setMode(body.mode);
     },
     timer({ minutes }) {
-      if (!(minutes >= 0 && minutes <= 7 * 24 * 60)) return;
+      if (!Number.isFinite(minutes) || minutes < 0 || minutes > 7 * 24 * 60) return;
       settings.stopAt = minutes ? Date.now() + minutes * 60000 : 0;
       save();
     },
@@ -340,6 +407,8 @@ function createService({ dir, vault, locale = 'ru' }) {
     check() { farmer.nextCheck = 0; },
     refreshCatalog() { if (status === 'online') refreshCatalog(); },
     dealsRefresh() { refreshDeals(true); },
+    dealPin({appid}) { if (Number.isSafeInteger(appid)) deals.pin(appid); },
+    dealsSync() { void deals.sync(true); },
     dealTarget({ appid, price }) { if (Number.isInteger(appid)) deals.setTarget(appid, Number(price)); },
     cardPrices() { market.refresh(farmer.sorted().map(g => g.appid)); },
     scanStart() { scanAchievements(); },
@@ -351,7 +420,7 @@ function createService({ dir, vault, locale = 'ru' }) {
       scanAchievements();
     },
     jobCancel() { jobs.cancel(); pendingJob = null; save(); },
-    meta({ appid, note, tags, status: mark }) {
+    meta({ appid, note, tags, status: mark }, batch = false) {
       if (!Number.isInteger(appid)) return;
       const clean = {
         note: String(note || '').slice(0, 1000),
@@ -360,11 +429,11 @@ function createService({ dir, vault, locale = 'ru' }) {
         status: mark === undefined ? meta[appid]?.status || '' : ['want', 'playing', 'done', 'dropped'].includes(mark) ? mark : '',
       };
       if (clean.note || clean.tags.length || clean.status) meta[appid] = clean; else delete meta[appid];
-      save();
+      if (!batch) save();
     },
     target({ appid, hours }) {
       if (!Number.isInteger(appid)) return;
-      if (hours > 0) settings.targets[appid] = Number(hours); else delete settings.targets[appid];
+      if (Number.isFinite(Number(hours)) && hours > 0 && hours < 100000) settings.targets[appid] = Number(hours); else delete settings.targets[appid];
       save();
       farmer.apply();
     },
@@ -377,8 +446,9 @@ function createService({ dir, vault, locale = 'ru' }) {
     settings(body) {
       for (const [key, value] of Object.entries(body)) {
         if (!Object.hasOwn(defaults, key) || ['mode', 'targets', 'presets', 'stopAt', 'miniPos'].includes(key)) continue;
-        if (checks[key] ? !checks[key](value) : typeof value !== typeof defaults[key]) continue;
-        settings[key] = Array.isArray(value) ? ids(value) : value;
+        if (!validSetting(key, value)) continue;
+        if (key === 'hidden') settings[key] = HIDEABLE.filter(tab => value.includes(tab));
+        else settings[key] = Array.isArray(value) ? ids(value) : value;
       }
       settings.selected = settings.selected.slice(0, MAX_GAMES);
       settings.title = settings.title.slice(0, 64);
@@ -391,8 +461,18 @@ function createService({ dir, vault, locale = 'ru' }) {
     },
   };
 
-  // Список игр большой: интерфейс получает его, только когда что-то изменилось (и раз в минуту ради часов).
+  // Список игр большой: интерфейс получает только изменившиеся игры. Раз в минуту обновляются часы.
+  const feed = createFeed();
   const revision = () => [catalog.rev, farmer.library.size, Math.floor(Date.now() / 60000), settings.achExclude.join(), settings.priceCurrency].join(':');
+
+  const gameList = () => [...farmer.library.values()].map(g => {
+    const price = catalog.price(g.appid);
+    const art = catalog.art(g.appid), progress = catalog.ach(g.appid), info = catalog.scan(g.appid);
+    return { ...g, minutes: Math.floor(g.minutes), price: price?.value ?? null, currency: price?.currency || '',
+      header: art?.header, capsule: art?.capsule, released: art?.released || null, added: catalog.added(g.appid) || null,
+      ach: progress ? { ...progress, status: achStatus(g.appid), open: info ? Math.max(0, info.open - info.refused) : null,
+        protected: info?.protected || 0 } : null };
+  });
 
   const state = () => ({
     status, account, qr, settings, stats, session, profile, meta,
@@ -400,15 +480,7 @@ function createService({ dir, vault, locale = 'ru' }) {
     waiting: settings.mode !== 'off' && !inSchedule(settings, Date.now()),
     playing: farmer.playing,
     queue: farmer.sorted().map(g => ({ appid: g.appid, name: g.name, drops: g.drops })),
-    games: [...farmer.library.values()].map(g => {
-      const price = catalog.price(g.appid);
-      const art = catalog.art(g.appid), progress = catalog.ach(g.appid), info = catalog.scan(g.appid);
-      return { ...g, minutes: Math.floor(g.minutes), price: price?.value ?? null, currency: price?.currency || '',
-        header: art?.header, capsule: art?.capsule, released: art?.released || null, added: catalog.added(g.appid) || null,
-        ach: progress ? { ...progress, status: achStatus(g.appid), open: info ? Math.max(0, info.open - info.refused) : null,
-          protected: info?.protected || 0 } : null };
-    }),
-    job: jobs.state(), catalogStatus: catalog.status, scan: scan && { done: scan.done, total: scan.total }, rev: revision(), 
+    job: jobs.state(), catalogStatus: catalog.status, scan: scan && { done: scan.done, total: scan.total },
     logs: farmer.logs.slice().reverse(),
     max: MAX_GAMES,
   });
@@ -419,6 +491,7 @@ function createService({ dir, vault, locale = 'ru' }) {
       settings.stopAt = 0;
       farmer.setMode('off');
       notify(tr('Таймер сработал, фарм остановлен'), 'notifyDone');
+      events.emit('timerDone');
     }
     farmer.tick().catch(e => farmer.log(e.message));
     refreshDeals();   // сам решает, пора ли
@@ -430,6 +503,21 @@ function createService({ dir, vault, locale = 'ru' }) {
     state,
     /** Разделы со своими данными запрашивают их сами, только пока открыты. */
     deals: () => deals.state(),
+    pricePoints: id => Number.isSafeInteger(id) ? deals.points(id) : [],
+    setPriceKey(value) {
+      const key = String(value || '').trim();
+      if (key && !/^[!-~]{8,512}$/.test(key)) return false;
+      try {
+        store.save(pricesFile, key && vault.available() ? {secret:vault.encrypt(key)} : {});
+        priceKey = key;
+        deals.sourceChanged();
+        return true;
+      } catch { return false; }
+    },
+    dealPrice({appid, price, country, kind} = {}) {
+      if (!Number.isSafeInteger(appid) || !Number.isFinite(price) || typeof country !== 'string') return false;
+      return kind === 'ref' ? deals.setReference(appid,price,country) : deals.setTarget(appid,price,country);
+    },
     market: () => market.state(farmer.sorted()),
     async friends() {
       // Статусы друзей обычно приходят сами; на случай пропуска изредка просим.
@@ -466,7 +554,9 @@ function createService({ dir, vault, locale = 'ru' }) {
     async achList(appid) {
       try {
         if (!Number.isInteger(appid) || status !== 'online') throw new Error('Нет подключения к Steam');
+        const generation = farmer.session;
         const game = await achievements.read(client, appid, settings.lang);
+        if (generation !== farmer.session) return { ok: false, text: tr('Нет подключения к Steam'), list: [] };
         if (game.list.length) record(appid, game.list);
         return { ok: true, list: game.list };
       } catch (e) {
@@ -517,22 +607,52 @@ function createService({ dir, vault, locale = 'ru' }) {
     },
     csv: () => '\ufeff' + tr('День;Карточки;Часы') + '\n' + Object.entries(stats.days).sort()
       .map(([d, v]) => `${d};${v.cards};${v.hours.toFixed(1).replace('.', ',')}`).join('\n'),
-    async action(name, body = {}) {
+    async action(name, body = {}, seq) {
       if (Object.hasOwn(actions, name)) await actions[name](body);
-      const next = state();
-      if (name === 'state' && body.rev === next.rev) delete next.games;
-      return next;
+      return { ...state(), feed: feed.since(revision(), gameList, seq) };
+    },
+    /** Меняется, когда в интерфейсе есть что перерисовать. */
+    pulse: () => JSON.stringify([status, qr?.length, settings, farmer.playing, farmer.blocked, farmer.queue.map(g => g.drops),
+      farmer.logs.length, farmer.logs.at(-1)?.t, catalog.rev, catalog.status, farmer.library.size, scan?.done, jobs.state(),
+      stats.cards, session.cards, Math.floor(session.hours), profile, deals.rev, market.rev, Math.floor(Date.now() / 60000)]),
+    loggedIn: () => Boolean(token),
+    jobRunning: () => Boolean(jobs.state()),
+    /** Всё настроенное руками, без токена входа. */
+    backup: () => ({
+      app: 'steam-farmer', format: 1, meta: structuredClone(meta), priceTargets: deals.targets(),
+      settings: structuredClone(Object.fromEntries(Object.entries(settings).filter(([key]) => !NOT_BACKED_UP.includes(key)))),
+    }),
+    async restore(data) {
+      if (!validBackup(data)) return false;
+      data = structuredClone(data);
+      const { targets, presets, ...rest } = data.settings;
+      for (const key of NOT_BACKED_UP) delete rest[key];
+      for (const id of Object.keys(meta)) delete meta[id];
+      settings.targets = targets;
+      settings.presets = (Array.isArray(presets) ? presets : []).filter(p => typeof p?.name === 'string' && Array.isArray(p.ids))
+        .map(p => ({ name: p.name.slice(0, 40), ids: ids(p.ids).slice(0, MAX_GAMES) })).slice(-20);
+      for (const [appid, info] of Object.entries(data.meta || {})) {
+        actions.meta({ appid: Number(appid), note: info?.note, tags: info?.tags, status: info?.status }, true);
+      }
+      deals.importTargets(data.priceTargets);
+      actions.settings(rest);
+      return true;
     },
     stop() {
+      if (stopped) return;
+      farmer.reset();
+      deals.stop();
       market.stop();
       clearInterval(timer);
       clearTimeout(retry);
       cancelLogin();
       stopScan();
       jobs.suspend();
-      catalog.flush();
+      catalog.stop();
       save();
+      store.flush();
       stopped = true;
+      events.removeAllListeners();
       // Останавливаем и незавершённое подключение: иначе прежний аккаунт вошёл бы после переключения.
       if (client.steamID || status === 'connecting') { try { client.logOff(); } catch {} }
     },

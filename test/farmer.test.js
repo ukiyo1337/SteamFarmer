@@ -114,3 +114,63 @@ test('события выпадения и расписание', () => {
   const night = { schedule: true, from: '23:00', to: '07:00' };
   assert.deepStrictEqual([23, 3, 12].map(h => inSchedule(night, at(h))), [true, true, false]);
 });
+
+/** Идём мелкими шагами: большой разрыв считается сном компьютера. */
+async function run({ f, pass }, minutes) {
+  for (let i = 0; i < minutes * 2; i++) { pass(30000); await f.tick(); }
+}
+const games = n => Array.from({ length: n }, (_, i) => ({ appid: i + 1, drops: 2, name: 'g' + (i + 1) }));
+
+test('игры без карточек сменяются по кругу', async () => {
+  const env = make({ mode: 'cards', parallel: true, maxGames: 2, warmHours: 0, rotateHours: 0.1 });
+  const { f } = env;
+  f.mergeQueue(games(5));
+  const seen = [];
+  for (let i = 0; i < 4; i++) {
+    seen.push(f.playing.join());
+    await run(env, 7);
+    f.mergeQueue(games(5));
+    await run(env, 0.5);
+  }
+  assert.deepStrictEqual(seen.slice(0, 3), ['1,2', '3,4', '5,1']);
+  assert.notStrictEqual(seen[3], seen[2]);
+});
+
+test('игра с выпадением остаётся, без выпадения уходит', async () => {
+  const env = make({ mode: 'cards', parallel: true, maxGames: 2, warmHours: 0, rotateHours: 0.1 });
+  const { f } = env;
+  f.mergeQueue(games(3));
+  await run(env, 7);
+  f.mergeQueue([{ appid: 1, drops: 1, name: 'g1' }, ...games(3).slice(1)]);
+  await run(env, 0.5);
+  assert.deepStrictEqual(f.playing, [1, 3]);
+});
+
+test('все сразу ничего не дают и менять не на что: по одной по кругу', async () => {
+  const env = make({ mode: 'cards', parallel: true, warmHours: 0, rotateHours: 0.1 });
+  const { f } = env;
+  f.mergeQueue(games(3));
+  const step = async () => { await run(env, 7); f.mergeQueue(games(3)); await run(env, 0.5); return f.playing.join(); };
+  assert.deepStrictEqual([await step(), await step(), await step(), await step()], ['1', '2', '3', '1']);
+});
+
+test('прогрев не считается временем без карточек', async () => {
+  const env = make({ mode: 'cards', parallel: true, maxGames: 2, warmHours: 2, rotateHours: 0.1 });
+  const { f } = env;
+  f.mergeQueue(games(3));
+  await run(env, 30);
+  f.mergeQueue(games(3));
+  await run(env, 0.5);
+  assert.deepStrictEqual(f.playing, [1, 2]);
+});
+
+test('чёрный список не мешает окончанию фарма', () => {
+  const { f } = make({ mode: 'cards', blacklist: [2] });
+  const events = [];
+  f.on('done', () => events.push('done'));
+  f.on('nothing', () => events.push('nothing'));
+  f.mergeQueue(games(2));
+  f.mergeQueue(games(2).slice(1));
+  f.mergeQueue(games(2).slice(1));
+  assert.deepStrictEqual(events, ['done', 'nothing', 'nothing']);
+});

@@ -11,9 +11,9 @@ const LIMIT = 10;
 function createAccounts(root) {
   fs.mkdirSync(root, { recursive: true });
   const file = path.join(root, 'accounts.json');
-  const data = { current: MAIN, list: [], ...store.load(file) };
-  const valid = id => id === MAIN || /^acc-\d+$/.test(id);
-  data.list = data.list.filter(a => valid(a?.id));
+  const data = { current: MAIN, list: [], ...store.load(file, v => Array.isArray(v?.list)) };
+  const valid = id => id === MAIN || (typeof id === 'string' && /^acc-\d+$/.test(id));
+  data.list = data.list.filter((a, i, list) => valid(a?.id) && list.findIndex(b => b?.id === a.id) === i);
   if (!data.list.some(a => a.id === MAIN)) data.list.unshift({ id: MAIN, name: '', avatar: '' });
   if (!data.list.some(a => a.id === data.current)) data.current = MAIN;
   const save = () => store.save(file, data);
@@ -24,12 +24,25 @@ function createAccounts(root) {
   return {
     MAIN,
     dir,
+    get queue() { return data.queue === true; },
+    setQueue(on) { data.queue = on === true; save(); },
+    /** Следующий по кругу аккаунт, в который входили и который ещё не обработан. */
+    next(done) {
+      const from = data.list.findIndex(a => a.id === data.current);
+      for (let k = 1; k < data.list.length; k++) {
+        const account = data.list[(from + k) % data.list.length];
+        if (account.name && !done.has(account.id)) return account.id;
+      }
+      return null;
+    },
     get current() { return data.current; },
     list: () => data.list.map(a => ({ ...a, current: a.id === data.current })),
     select(id) {
       if (!find(id)) return false;
+      fs.mkdirSync(dir(id), { recursive: true });
+      const previous = data.current;
       data.current = id;
-      save();
+      try { save(); } catch (error) { data.current = previous; throw error; }
       return true;
     },
     add() {

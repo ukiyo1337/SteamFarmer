@@ -1,7 +1,7 @@
 'use strict';
 // «Во что поиграть» и «Желаемое». Использует $, el, api, toast, cover, changed, byId из app.js.
 const PLAY_STATUS = { want: 'Хочу пройти', playing: 'Играю', done: 'Пройдено', dropped: 'Брошено' };
-let pick = null, dealsShow = 'sale', deals = null;
+let pick = null, dealsShow = 'all', deals = null;
 
 const launch = appid => { window.farmer.action('launch', { appid }); toast(L('Запускаю через Steam')); };
 const storePage = appid => window.farmer.action('openStore', { appid });
@@ -73,16 +73,14 @@ function renderPlay() {
 }
 
 const shortDate = seconds => new Date(seconds * 1000).toLocaleDateString(locale(), { day: 'numeric', month: 'short', year: 'numeric' });
-/** Цена из копеек в том же виде, что и у магазина: берём его подпись и меняем число. */
-function money(cents, sample) {
-  const number = (cents / 100).toFixed(2);
-  const found = String(sample).match(/\d[\d\s.,]*\d|\d/);
-  return found ? sample.replace(found[0], found[0].includes(',') ? number.replace('.', ',') : number) : number;
-}
+const wishLabels = { historical: 'Исторический минимум', newHistorical: 'Новый исторический минимум',
+  local: 'Минимум за время наблюдения', newLocal: 'Новый минимум за время наблюдения' };
+const wishAmount = cents => cents == null ? '—' : (cents / 100).toLocaleString(locale(), { maximumFractionDigits: 2 }) + ' ' + deals.currency;
 
 function dealRow(g) {
-  const open = el('button', { textContent: L('Открыть в магазине') });
-  open.onclick = () => storePage(g.appid);
+  const pin = el('button', { className: 'wishPin' + (g.pinned ? ' pinned' : ''), textContent: g.pinned ? '★' : '☆',
+    title: L(g.pinned ? 'Убрать из избранного' : 'В избранное') });
+  pin.onclick = () => api('dealPin', { appid: g.appid });
   const art = el('div', { className: 'cover' }, el('span', { textContent: g.name }));
   if (g.capsule || g.header) {
     const img = el('img', { src: g.header || g.capsule, loading: 'lazy', alt: '' });
@@ -92,21 +90,59 @@ function dealRow(g) {
   const notes = [];
   if (g.soon) notes.push(g.released ? L('выйдет {0}', shortDate(g.released)) : L('дата выхода не объявлена'));
   else if (dealsShow === 'calendar' && g.released) notes.push(L('вышла {0}', shortDate(g.released)));
-  if (g.low != null && g.cents != null) notes.push(g.cents <= g.low ? L('сейчас самая низкая цена из замеченных') : L('самая низкая из замеченных: {0}', money(g.low, g.price)));
-  const reached = g.target > 0 && g.cents != null && !g.soon && g.cents <= g.target * 100;
-  const target = el('input', { type: 'number', min: 0, step: 'any', value: g.target || '', placeholder: L('цель по цене'), title: L('Уведомить, когда цена станет не выше указанной') });
-  target.onchange = async () => {
-    await api('dealTarget', { appid: g.appid, price: Number(target.value) });
-    target.blur();
-    toast(L(Number(target.value) > 0 ? 'Сообщу, когда цена дойдёт до цели' : 'Цель снята'));
-    keys.deals = '';
-    loadDeals();
+  if (g.target) notes.push(Wish.reached(g) ? L('Цель достигнута') : L('Цель по цене') + ' ' + wishAmount(Math.round(g.target*100)));
+  if (g.dlc) notes.push('DLC');
+  const info = el('div', { className: 'sub' }, el('strong', { textContent: g.name, title: g.name }));
+  if (g.badge) info.append(el('span', {className: 'wishBadge ' + g.badge, textContent: L(wishLabels[g.badge]),
+    title: g.source === 'manual' ? L('Вручную') : g.source || L('Минимум за время наблюдения') }));
+  if (notes.length) info.append(el('small', { textContent: notes.join(' · '), title: notes.join(' · ') }));
+  const price = el('button', {className: 'wishPrice', title: L('История цен')},
+    el('strong', {textContent: g.price || (g.cents != null ? wishAmount(g.cents) : L(g.soon ? 'скоро' : 'нет цены'))}),
+    el('s', {className: 'mute', textContent: g.discount ? g.was : ''}));
+  const detail = el('button', { textContent: L('Подробнее') });
+  price.onclick = detail.onclick = () => wishDetail(g);
+  const store = el('button', { textContent: 'Steam ↗', title: L('Открыть в магазине') });
+  store.onclick = () => storePage(g.appid);
+  return el('div', { className: 'row wishRow' + (Wish.reached(g) ? ' reached' : '') }, pin, art, info,
+    g.discount ? el('span', { className: 'badge done', textContent: '−' + g.discount + '%' }) : '', price, detail, store);
+}
+
+async function wishDetail(g) {
+  const {country} = deals, appid = g.appid;
+  const points = await window.farmer.action('pricePoints', {appid});
+  if (country !== deals.country || $('wishDetail').open) return;
+  $('wishName').textContent = g.name;
+  const details = [country + ' · ' + (g.price || wishAmount(g.cents))];
+  if (g.badge) details.push(L(wishLabels[g.badge]));
+  if (g.previous != null) details.push(L('Предыдущая цена') + ' ' + wishAmount(g.previous));
+  if (Wish.savings(g)) details.push(L('Экономия') + ' ' + wishAmount(Wish.savings(g)));
+  if (g.low) details.push(L('Минимум за время наблюдения') + ' ' + wishAmount(g.low));
+  if (g.reference) details.push((g.source === 'manual' ? L('Вручную') :
+    'IsThereAnyDeal · ' + new Date(g.externalAt).toLocaleDateString(locale())) + ' · ' + wishAmount(g.reference));
+  $('wishSummary').textContent = details.join('\n');
+  const max = Math.max(1,...points.map(p=>p[1]));
+  $('wishChart').replaceChildren(...points.reverse().map(([date,cents]) =>
+    el('div', {}, el('span', { textContent: new Date(date).toLocaleDateString(locale()) }),
+      el('progress', { value:cents, max }), el('strong',{textContent:wishAmount(cents)}))));
+  const goal = $('wishGoal'), ref = $('wishReference');
+  goal.value = g.target || '';
+  ref.value = g.manual ? g.manual / 100 : '';
+  $('wishHistory').onclick = () => window.farmer.action('openPriceHistory', {appid});
+  $('wishSteam').onclick = () => storePage(appid);
+  $('wishSave').onclick = async () => {
+    if (!goal.reportValidity() || !ref.reportValidity()) return;
+    for (const [kind,field,old] of [['target',goal,g.target],['ref',ref,g.manual / 100]]) {
+      const price = Number(field.value);
+      if (price !== old && !await window.farmer.action('dealPrice', {appid,price,country,kind})) {
+        $('wishDetail').close();
+        toast(L('Не удалось сохранить изменения'));
+        return loadDeals();
+      }
+    }
+    $('wishDetail').close();
+    await loadDeals();
   };
-  return el('div', { className: 'row' + (reached ? ' reached' : '') }, art,
-    el('div', { className: 'sub' }, el('strong', { textContent: g.name, title: g.name }), el('small', { textContent: notes.join('. '), title: notes.join('. ') })),
-    g.discount ? el('span', { className: 'badge done', textContent: `−${g.discount}%` }) : '',
-    el('s', { className: 'mute', textContent: g.discount ? g.was : '' }),
-    el('span', { className: 'price', textContent: g.price || L(g.soon ? 'скоро' : 'нет цены') }), target, open);
+  $('wishDetail').showModal();
 }
 
 /** Календарь: что скоро выйдет и что вышло за последние три месяца. */
@@ -127,20 +163,57 @@ async function loadDeals() {
 
 function renderDeals() {
   if (!deals) return;
-  const { items, at, busy, error } = deals;
-  const sale = items.filter(g => g.discount > 0);
-  $('dealsInfo').textContent = busy ? L('Загружаю список желаемого') : error ||
-    (at ? L('В списке желаемого: {0}, со скидкой: {1}. Обновлено {2}', items.length, sale.length, new Date(at).toLocaleString(locale(), { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })) : '');
-  $('dealsRefresh').disabled = busy;
-  // Пока вводят цель, список не перерисовываем.
-  if ($('dealsList').contains(document.activeElement) && document.activeElement.tagName === 'INPUT') return;
-  if (!changed('deals', [dealsShow, busy, S.settings.lang, items])) return;
-  const rows = dealsShow === 'calendar' ? calendar(items) : (dealsShow === 'sale' ? sale : items).map(dealRow);
+  const { items, at, busy, error, currency, connected, syncing, syncError } = deals;
+  if ($('wishUnit').textContent !== currency) $('wishBudget').value = '';
+  $('wishUnit').textContent = currency;
+  $('dealsRefresh').disabled = busy || syncing;
+  $('wishRemoveKey').hidden = $('wishSync').hidden = !connected;
+  $('wishSync').disabled = $('wishSaveKey').disabled = busy || syncing;
+  $('wishSyncStatus').textContent = !connected ? '' : L(syncing ? 'Синхронизация…' :
+    syncError ? 'Не удалось получить данные. Проверьте ключ и соединение.' : 'Ключ подключён');
+  $('wishSort').disabled = dealsShow === 'calendar';
+  const f = { tab:dealsShow, query:$('wishQuery').value, filter:$('wishFilter').value,
+    sort:$('wishSort').value, discount:$('wishDiscount').value, budget:$('wishBudget').value };
+  if (!changed('deals', [f, busy, at, error, currency, S.settings.lang, items])) return;
+  const found = Wish.select(items, f);
+  const rows = dealsShow === 'calendar' ? calendar(found) : found.map(dealRow);
+  const count = rows.filter(r => r.classList.contains('row')).length;
+  const info = [count + ' / ' + items.length, L('Со скидкой') + ' ' + items.filter(g => g.discount).length,
+    L('Исторический минимум') + ' ' + items.filter(Wish.historical).length];
+  if (at) info.push(new Date(at).toLocaleString(locale(), {day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}));
+  $('dealsInfo').textContent = busy ? L('Загружаю список желаемого') : error || info.join('   ·   ');
   $('dealsList').replaceChildren(...rows);
-  if (rows.length || busy) return;
+  if (rows.length || busy || error) return;
   $('dealsList').append(emptyNote(L(!items.length ? 'Список пуст или закрыт. Откройте в Steam: Профиль → Редактировать → Приватность → «Доступ к игровой информации» для всех.' :
-    dealsShow === 'calendar' ? 'Ближайших выходов и недавних новинок в списке нет.' : 'Сейчас скидок нет.')));
+    dealsShow === 'calendar' ? 'Ближайших выходов и недавних новинок в списке нет.' : 'Ничего не найдено. Измените фильтры.')));
 }
+
+$('testNotification').onclick = async () => {
+  if (!await window.farmer.action('testNotification')) toast(L('Не удалось показать уведомление'));
+};
+$('dealsSource').onclick = () => $('wishSource').showModal();
+$('wishSourceClose').onclick = () => $('wishSource').close();
+$('wishSource').onclose = () => { $('wishKey').value = ''; };
+$('wishClose').onclick = () => $('wishDetail').close();
+$('wishSync').onclick = () => api('dealsSync');
+async function wishKey(key) {
+  if (await window.farmer.action('priceKey', {key})) {
+    $('wishKey').value = '';
+    await loadDeals();
+  } else $('wishSyncStatus').textContent = L('Не удалось сохранить изменения');
+}
+$('wishSaveKey').onclick = () => {
+  const key = $('wishKey').value.trim();
+  if (key) wishKey(key);
+  else $('wishKey').focus();
+};
+$('wishRemoveKey').onclick = () => wishKey('');
+for (const input of all('.wishControls input, .wishControls select')) input.oninput = renderDeals;
+$('wishReset').onclick = () => {
+  for (const input of all('.wishControls input')) input.value = '';
+  for (const select of all('.wishControls select')) select.selectedIndex = 0;
+  $('dealsShow').firstElementChild.click();
+};
 
 $('pickRoll').onclick = roll;
 $('pickFrom').onchange = () => { pick = null; roll(); };

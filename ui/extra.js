@@ -69,6 +69,7 @@ async function switchTo(name, body) {
 }
 
 function renderAccounts() {
+  $('accountQueue').checked = S.accountQueue === true;
   $('accountList').replaceChildren(...(S.accountList || []).map(a => {
     const avatar = el('span', { className: 'avatar' });
     if (a.avatar) avatar.append(el('img', { src: a.avatar, alt: '' }));
@@ -129,7 +130,7 @@ function drawShare() {
     box(470, y - 14, Math.max(14, 560 * x.minutes / top[0].minutes), 14, '--accent', 7);
     text(L('{0} ч', number(x.minutes / 60)), 1048, y, 19, '--mute', 400, 100);
   });
-  text('Steam Farmer', 1010, 604, 18, '--mute');
+  text('SteamFarmer', 1010, 604, 18, '--mute');
 }
 
 $('shareBtn').onclick = async () => {
@@ -140,6 +141,101 @@ $('shareBtn').onclick = async () => {
 const shareImage = async name => toast((await window.farmer.action(name, { image: $('shareCanvas').toDataURL('image/png') })).text);
 $('shareSave').onclick = () => shareImage('saveImage');
 $('shareCopy').onclick = () => shareImage('copyImage');
+$('accountQueue').onchange = e => api('accountQueue', { on: e.target.checked });
+
+/* Telegram, разделы меню и резервная копия */
+function renderTelegram() {
+  const t = S.telegram || { connected: false };
+  $('tgSetup').hidden = t.connected;
+  $('tgDone').hidden = !t.connected;
+  $('tgName').textContent = t.connected ? L('Подключено: {0}', t.name || 'Telegram') : '';
+}
+const request = async (name, body) => {
+  const res = await window.farmer.action(name, body);
+  toast(res.text);
+  return res;
+};
+$('tgConnect').onclick = async () => {
+  if (!$('tgToken').value.trim()) return toast(L('Вставьте ключ бота'));
+  $('tgConnect').disabled = true;
+  const res = await request('telegramConnect', { token: $('tgToken').value });
+  $('tgConnect').disabled = false;
+  if (res.ok) $('tgToken').value = '';
+  api('state');
+};
+$('tgTest').onclick = () => request('telegramTest');
+$('tgOff').onclick = () => api('telegramOff');
+for (const box of all('[data-section]')) {
+  box.onchange = () => api('settings', { hidden: all('[data-section]').filter(x => !x.checked).map(x => x.dataset.section) });
+}
+$('backupSave').onclick = () => request('exportBackup');
+$('backupLoad').onclick = () => ask(L('Заменить текущие настройки настройками из копии?'), L('Восстановить'), async () => {
+  const res = await request('importBackup');
+  if (res.ok) location.reload();
+});
+
+/* быстрый поиск по Ctrl+K: игры и разделы */
+let quickItems = [], quickAt = 0;
+
+function quickMatches(query) {
+  const q = query.trim().toLowerCase();
+  const sections = all('[data-tab]').filter(b => !b.hidden && q && b.textContent.toLowerCase().includes(q))
+    .map(b => ({ name: b.textContent.trim(), section: b.dataset.tab }));
+  // Сначала названия, начинающиеся с запроса, затем по наигранному.
+  const starts = g => (g.name.toLowerCase().startsWith(q) ? 0 : 1);
+  const games = S.games.filter(g => g.name.toLowerCase().includes(q))
+    .sort((a, b) => starts(a) - starts(b) || b.minutes - a.minutes || a.name.localeCompare(b.name));
+  return [...sections, ...games.slice(0, 8 - sections.length)];
+}
+
+function quickRun(item) {
+  $('quick').close();
+  if (item.section) openTab(item.section); else launch(item.appid);
+}
+
+function renderQuick() {
+  $('quickList').replaceChildren(...quickItems.map((item, i) => {
+    const row = el('div', { className: 'row' + (i === quickAt ? ' on' : '') },
+      item.section ? '' : cover(item), el('strong', { textContent: item.name }));
+    row.onclick = () => quickRun(item);
+    if (item.section) return row;
+    const action = (label, run) => {
+      const b = el('button', { textContent: L(label) });
+      b.onclick = e => { e.stopPropagation(); run(); };
+      return b;
+    };
+    const picked = S.settings.selected.includes(item.appid);
+    row.append(action(picked ? 'Убрать из часов' : 'В часы', async () => { await toggleGame(item.appid); renderQuick(); }));
+    if (item.ach?.total && !S.settings.hidden.includes('ach')) {
+      row.append(action('Достижения', () => { $('quick').close(); showAchievements(item.appid); }));
+    }
+    row.append(action('Запустить', () => quickRun(item)));
+    return row;
+  }));
+  if (!quickItems.length) $('quickList').textContent = L('Ничего не найдено.');
+}
+
+function openQuick() {
+  if (!S || S.status === 'logged-out' || $('quick').open) return;
+  $('quickInput').value = '';
+  quickAt = 0;
+  quickItems = quickMatches('');
+  renderQuick();
+  $('quick').showModal();
+  $('quickInput').focus();
+}
+
+$('quickInput').oninput = () => { quickAt = 0; quickItems = quickMatches($('quickInput').value); renderQuick(); };
+$('quickInput').onkeydown = e => {
+  if (e.key === 'Enter' && quickItems[quickAt]) { e.preventDefault(); quickRun(quickItems[quickAt]); }
+  if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+  e.preventDefault();
+  if (!quickItems.length) return;
+  quickAt = (quickAt + (e.key === 'ArrowDown' ? 1 : -1) + quickItems.length) % quickItems.length;
+  renderQuick();
+};
+$('quickBtn').onclick = openQuick;
+
 $('accountBtn').onclick = () => { renderAccounts(); $('accounts').showModal(); };
 $('accountAdd').onclick = () => {
   if ((S.accountList || []).length >= 10) return toast(L('Можно добавить не больше 10 аккаунтов'));

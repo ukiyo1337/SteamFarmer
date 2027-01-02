@@ -13,6 +13,7 @@ module.exports = Object.assign({
     "LICENSE",
     "THIRD-PARTY-NOTICES.md"
   ],
+  "extraFiles": [{ "from": "ui/icon.ico", "to": "SteamFarmer.ico" }],
   "directories": {
     "output": "dist"
   },
