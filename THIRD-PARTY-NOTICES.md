@@ -54,7 +54,9 @@ freely, subject to the following restrictions:
 
 ## Libraries
 Installed from npm with their own licenses: steam-user, steam-session (DoctorMcKay, MIT), qrcode (MIT),
-protobufjs (BSD-3-Clause), binarykvparser, electron, electron-updater, electron-builder (MIT).
+protobufjs (BSD-3-Clause), binarykvparser. See the package directories for applicable terms.
+
+Node.js and Microsoft WebView2 SDK redistribution notices are included in NODE-LICENSE.txt and WEBVIEW-LICENSE.txt (under packaging/ in source). The separate guide in reference/ includes GPL-3.0 terms and its generation script. See reference/DATA.md for attribution.
 
 ## Fonts
 

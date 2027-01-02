@@ -2,8 +2,8 @@
 // Список желаемого: скидки, цели по цене, самая низкая замеченная цена и даты выхода.
 // Оба запроса к Steam работают без ключа, список должен быть открыт.
 const store = require('./store');
-const { observe, priceState, storeLows, positive, CURRENCY } = require('./price-history');
-const { artOf } = require('./catalog');
+const { steamHistory,observe, priceState, storeLows, positive, CURRENCY } = require('./price-history');
+const { artOf, releaseInfo } = require('./catalog');
 
 const HOUR = 60 * 60 * 1000;
 const API = 'https://api.steampowered.com';
@@ -17,8 +17,8 @@ function parseItem(item) {
     price: offer?.formatted_final_price || '', was: offer?.formatted_original_price || '',
     cents: offer && offer.final_price_in_cents != null && String(offer.final_price_in_cents).trim() && Number.isSafeInteger(Number(offer.final_price_in_cents)) && Number(offer.final_price_in_cents) >= 0 ? Number(offer.final_price_in_cents) : null,
     base: Number(offer?.original_price_in_cents) || null, dlc: item.type === 4 || item.is_dlc === true || item.item_type === 'dlc',
-    released: Number(release.steam_release_date || release.original_release_date) || 0,
-    soon: release.is_coming_soon === true,
+    saleEnd: Number(offer?.active_discounts?.[0]?.discount_end_date || offer?.discount_end_date || 0),
+    ...releaseInfo(release),
   };
 }
 
@@ -97,10 +97,40 @@ function createDeals({ file, log, tr, notify = () => {}, fetchImpl = fetch, now 
     get rev() { return rev; },
     state: () => ({
       at: cache.at, busy, error, syncing, syncError, connected: Boolean(getKey()), country: cache.country, currency: CURRENCY[cache.country] || '',
-      items: cache.items.map(g => ({ ...g, pinned: cache.pins[g.appid] === true, target: (cache.targets[slot(g.appid)] || 0) / 100, ...priceState(history(g.appid),g.cents) })),
+      items: cache.items.map(g => ({ ...g, pinned: cache.pins[g.appid] === true, target: (cache.targets[slot(g.appid)] || 0) / 100, ...priceState(history(g.appid),g.cents),remote:history(g.appid).remote?.length||0,imported:history(g.appid).imported?.length||0 })),
     }),
     /** value: цена в валюте магазина, 0 снимает цель. */
-    points(appid) { return cache.items.some(g => g.appid === appid) ? history(appid).points.map(p => [...p]) : []; },
+    exportData(){return structuredClone({pins:cache.pins,tracking:cache.tracking,low:cache.low});},
+    restoreData(data){
+      if (![data?.pins,data?.tracking,data?.low].every(v=>v&&typeof v==='object'&&!Array.isArray(v))) throw Error('wishlist');
+      if (!Object.values(data.tracking).every(h=>h && Array.isArray(h.points) && (!h.daily||Array.isArray(h.daily)) &&
+          [h.remote,h.imported].every(v=>!v||Array.isArray(v)&&v.length<=2000)&&
+          [...h.points,...(h.daily||[]),...(h.remote||[]),...(h.imported||[])].every(p=>Array.isArray(p)&&p.length>=2&&p.every(Number.isFinite)))) throw Error('wishlist');
+      Object.assign(cache,structuredClone({pins:data.pins,tracking:data.tracking,low:data.low}));persist();
+    },
+    async chart(appid,country,points){
+      if(cache.country!==country||!cache.items.some(x=>x.appid===appid))return null;
+      const h=history(appid);
+      if(points){
+        if(!Array.isArray(points)||points.length>2000||!points.every(p=>Array.isArray(p)&&p.length===2&&positive(p[0])&&p[0]<=now()&&positive(p[1])))return null;
+        h.imported=points;
+      }else{
+        const key=getKey();if(!key)return null;
+        const changes=await steamHistory(appid,country,key,fetchImpl,now());
+        if(cache.country!==country||getKey()!==key||history(appid)!==h)return null;
+        if(changes.length)h.remote=changes;
+      }
+      persist();return this.points(appid);
+    },
+    points(appid) {
+      if (!cache.items.some(g=>g.appid===appid))return [];
+      const h=history(appid);
+      const saved=[...(h.remote||[]),...(h.imported||[])];
+      const map=new Map(h.points.map(([t,c])=>[Math.floor(t/86400000),[t,c]]));
+      for(const [d,c] of h.daily||[])if(!map.has(d))map.set(d,[d*86400000,c]);
+      for(const [t,c] of saved)if(!map.has(Math.floor(t/86400000)))map.set(Math.floor(t/86400000),[t,c]);
+      return [...map.values()].sort((a,b)=>a[0]-b[0]);
+    },
     sync,
     sourceChanged() {
       syncId++;
@@ -165,7 +195,12 @@ function createDeals({ file, log, tr, notify = () => {}, fetchImpl = fetch, now 
         for (const g of items) {
           const h = history(g.appid);
           if (h.record !== g.cents) delete h.record;
-          observe(h,g.cents,cache.at);
+          observe(h,g.cents,cache.at,g.discount);
+          const badge=priceState(h,g.cents).badge;
+          if (badge==='newHistorical' && h.notified!==g.cents) {
+            h.notified=g.cents;
+            notify(tr('Новый исторический минимум')+' · '+g.name+' · '+g.price);
+          } else if (badge!=='newHistorical') delete h.notified;
         }
         for (const g of items) if (g.cents > 0 && !(cache.low[slot(g.appid)] <= g.cents)) cache.low[slot(g.appid)] = g.cents;
         const fresh = items.filter(g => g.discount > 0 && cache.seen[g.appid] !== g.discount);

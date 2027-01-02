@@ -1,31 +1,24 @@
 {
   "name": "steam-farmer",
   "productName": "SteamFarmer",
-  "version": "8.2.1",
-  "main": "src/main.js",
+  "version": "9.1.0",
+  "main": "src/desktop.js",
   "scripts": {
-    "start": "electron .",
+    "start": "dist\\win9\\SteamFarmer.exe",
     "test": "node --test test/*.test.js",
-    "build:msi": "electron-builder --config builder.config.js --win --x64 --dir --publish never && python packaging/windows.py",
-    "build": "electron-builder --config builder.config.js --win --publish never",
-    "release": "electron-builder --config builder.config.js --win --publish always"
+    "build": "powershell -NoProfile -File packaging/build9.ps1"
   },
   "dependencies": {
     "binarykvparser": "^2.3.0",
-    "electron-updater": "^6.8.11",
     "protobufjs": "^7.6.6",
     "qrcode": "^1.5.4",
     "steam-session": "^1.9.4",
     "steam-user": "^5.3.0"
   },
-  "devDependencies": {
-    "electron": "^45.8.2",
-    "electron-builder": "^26.18.0"
-  },
   "description": "Steam trading card and hour farmer with an achievement manager",
   "license": "MIT",
   "author": "SteamFarmer contributors",
   "engines": {
-    "node": ">=22.12.0"
+    "node": ">=24.0.0"
   }
 }

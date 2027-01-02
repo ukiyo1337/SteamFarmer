@@ -14,7 +14,7 @@ const achstate = require('./achstate');
 const { createDeals } = require('./deals');
 const { createFeed } = require('./feed');
 const { createMarket } = require('./market');
-const { friendsInGame } = require('./friends');
+const { friendsInGame,sharedLibrary } = require('./friends');
 const { createCatalog } = require('./catalog');
 const { createJobs } = require('./jobs');
 
@@ -469,7 +469,7 @@ function createService({ dir, vault, locale = 'ru' }) {
     const price = catalog.price(g.appid);
     const art = catalog.art(g.appid), progress = catalog.ach(g.appid), info = catalog.scan(g.appid);
     return { ...g, minutes: Math.floor(g.minutes), price: price?.value ?? null, currency: price?.currency || '',
-      header: art?.header, capsule: art?.capsule, released: art?.released || null, added: catalog.added(g.appid) || null,
+      header: art?.header, hero: art?.hero, review: art?.review, coop:art?.coop, capsule: art?.capsule, released: art?.released || null, precision:art?.precision, releaseText:art?.releaseText, soon:art?.soon, original:art?.original, added: catalog.added(g.appid) || null,
       ach: progress ? { ...progress, status: achStatus(g.appid), open: info ? Math.max(0, info.open - info.refused) : null,
         protected: info?.protected || 0 } : null };
   });
@@ -502,7 +502,18 @@ function createService({ dir, vault, locale = 'ru' }) {
   return Object.assign(events, {
     state,
     /** Разделы со своими данными запрашивают их сами, только пока открыты. */
+    extraRevision: () => [deals.rev,market.rev].join(':'),
     deals: () => deals.state(),
+    owner: () => client.steamID?.getSteamID64() || '',
+    inventory: (app,context) => require('./insights').inventory(client.steamID?.getSteamID64(),farmer.cookies,undefined,app,context),
+    snapshot: gameList,
+    restoreStats(value){
+      if(!recordObject(value.days)||Object.values(value.days).some(d=>!Number.isFinite(d?.hours)||!Number.isFinite(d.cards))||!Array.isArray(value.recent)||value.recent.some(r=>!Number.isFinite(r?.t)||!Number.isFinite(r.count))||![value.hours,value.cards].every(Number.isFinite))throw Error('statistics');
+      Object.assign(stats,{days:value.days,recent:value.recent,hours:value.hours,cards:value.cards});save();
+    },
+    wishBackup: () => deals.exportData(),
+    wishRestore: data => deals.restoreData(data),
+    chart: b=>deals.chart(b.appid,b.country,b.points),
     pricePoints: id => Number.isSafeInteger(id) ? deals.points(id) : [],
     setPriceKey(value) {
       const key = String(value || '').trim();
@@ -519,6 +530,12 @@ function createService({ dir, vault, locale = 'ru' }) {
       return kind === 'ref' ? deals.setReference(appid,price,country) : deals.setTarget(appid,price,country);
     },
     market: () => market.state(farmer.sorted()),
+    async compareFriend(id,awards){
+      if(status!=='online')return null;
+      const gen=farmer.session;
+      const shared=await sharedLibrary(client,id,farmer.library,awards?achievements.progress:null);
+      return gen===farmer.session?shared:null;
+    },
     async friends() {
       // Статусы друзей обычно приходят сами; на случай пропуска изредка просим.
       let data = friendsInGame(client);
@@ -533,6 +550,7 @@ function createService({ dir, vault, locale = 'ru' }) {
       const unknown = [...new Set(data.playing.filter(f => f.appid && !f.game && !farmer.library.has(f.appid) && !gameNames.has(f.appid)).map(f => f.appid))];
       if (unknown.length) await loadNames(unknown.slice(0, 50));
       return {
+        contacts:data.ids.map(id=>({id,name:client.users?.[id]?.player_name||id})).sort((a,b)=>a.name.localeCompare(b.name)),
         online: status === 'online', total: data.total, friendsOnline: data.online,
         playing: data.playing.map(f => ({ ...f, owned: farmer.library.has(f.appid),
           game: farmer.library.get(f.appid)?.name || f.game || gameNames.get(f.appid) || '' })),

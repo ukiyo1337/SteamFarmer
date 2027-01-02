@@ -291,7 +291,7 @@ class Farmer extends EventEmitter {
           if (!Number.isInteger(a?.appid) || typeof a.name !== 'string') continue;
           // Локальный счётчик может опережать Steam, поэтому берём максимум.
           const minutes = Math.max(a.playtime_forever || 0, this.minutes(a.appid));
-          this.library.set(a.appid, { appid: a.appid, name: a.name, minutes, last: a.rtime_last_played || 0 });
+          this.library.set(a.appid, { appid: a.appid, name: a.name, minutes, ...(a.playtime_2weeks>0?{recentMinutes:a.playtime_2weeks}:{}), last: a.rtime_last_played || 0 });
         }
         resolve(true);
       });

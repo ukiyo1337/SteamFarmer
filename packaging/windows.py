@@ -7,16 +7,16 @@ import msilib as m
 from msilib import schema, sequence
 
 root = Path(__file__).resolve().parents[1]
-payload = Path(sys.argv[1]).resolve() if len(sys.argv) > 1 else root / 'dist/win-unpacked'
+payload = Path(sys.argv[1]).resolve() if len(sys.argv) > 1 else root / 'dist/win9'
 version = json.loads((root / 'package.json').read_text())['version']
 out = root / 'dist' / f'SteamFarmer-Setup-{version}.msi'
 out.parent.mkdir(parents=True, exist_ok=True)
-assert m.AMD64 and (payload / 'SteamFarmer.exe').is_file() and (payload / 'resources/app.asar').is_file()
-upgrade = uuid.UUID('7f49cc2f-6e0b-404d-8982-51e0368f0daf')
+assert m.AMD64 and (payload / 'SteamFarmer.exe').is_file() and (payload / 'src/desktop.js').is_file()
+upgrade = uuid.UUID('37cce12d-9fb2-4aa6-88b7-fa5b17c31e3c')
 def guid(s):
     return '{' + str(uuid.uuid5(upgrade, s)).upper() + '}'
 
-db = m.init_database(str(out), schema, 'SteamFarmer', guid('product-'+version), version, 'somelater')
+db = m.init_database(str(out), schema, 'SteamFarmer 9', guid('product-'+version), version, 'somelater')
 info = db.GetSummaryInformation(10)
 info.SetProperty(m.PID_PAGECOUNT, 500)
 info.SetProperty(m.PID_WORDCOUNT, 10)
@@ -35,36 +35,40 @@ def query(sql):
 upgrade_id = '{' + str(upgrade).upper() + '}'
 add('Property', ('UpgradeCode', upgrade_id), ('ARPPRODUCTICON','SteamFarmer.ico'),
     ('ARPURLINFOABOUT','https://github.com/somelater/SteamFarmer'), ('DefaultUIFont','Body'),
-    ('INSTALLLEVEL','1'), ('DESKTOPICON','1'), ('SecureCustomProperties','OLDER;NEWER;DESKTOPICON'))
-add('Upgrade', (upgrade_id,None,version,None,1,None,'OLDER'),(upgrade_id,version,None,None,2,None,'NEWER'))
-add('LaunchCondition', ('Installed OR NOT NEWER','A newer version of SteamFarmer is already installed.'),
+    ('INSTALLLEVEL','1'), ('DESKTOPICON','1'), ('SecureCustomProperties','OLDER;NEWER;DESKTOPICON;ROLLBACK9'))
+add('Upgrade', (upgrade_id,None,version,None,1,None,'OLDER'),(upgrade_id,version,None,None,1,None,'NEWER'))
+add('LaunchCondition', ('Installed OR NOT NEWER OR ROLLBACK9=1','A newer version of SteamFarmer is already installed.'),
     ('Installed OR VersionNT64 >= 603','SteamFarmer requires 64-bit Windows 10 or later.'))
 add('Directory', ('TARGETDIR',None,'SourceDir'),('LocalAppDataFolder','TARGETDIR','.'),
-    ('ProgramsDir','LocalAppDataFolder','Programs'),('INSTALLDIR','ProgramsDir','STMFARM|SteamFarmer'),
-    ('ProgramMenuFolder','TARGETDIR','.'),('DesktopFolder','TARGETDIR','.'),
-    ('Resources','INSTALLDIR','RES|resources'),('Locales','INSTALLDIR','locales'))
+    ('ProgramsDir','LocalAppDataFolder','Programs'),('INSTALLDIR','ProgramsDir','STMFAR9|SteamFarmer9'),
+    ('ProgramMenuFolder','TARGETDIR','.'),('DesktopFolder','TARGETDIR','.'))
 add('Feature',('Core',None,'SteamFarmer',None,1,1,'INSTALLDIR',0))
 def component(cid, directory, condition=None):
     add('Component',(cid,guid('component-'+cid),directory,260,condition,'Key'+cid))
     add('FeatureComponents',('Core',cid))
-    add('Registry',('Key'+cid,1,r'Software\somelater\SteamFarmer\Components',cid,'[ProductVersion]',cid))
+    add('Registry',('Key'+cid,1,r'Software\somelater\SteamFarmer9\Components',cid,'[ProductVersion]',cid))
 
 cab = m.CAB('SteamFarmer.cab')
-dirs = {'.':'INSTALLDIR','resources':'Resources','locales':'Locales'}
+dirs = {'.':'INSTALLDIR'}
 files = {p.relative_to(payload).as_posix(): p for p in payload.rglob('*') if p.is_file()
-         and p.relative_to(payload).as_posix() not in ('resources/default_app.asar','version','resources/app-update.yml')}
+         and '.bin' not in p.parts and p.name not in ('.package-lock.json','app-update.yml')
+         and p.suffix.lower() not in ('.bat','.cmd','.ps1','.map','.ts','.mdx')
+         and p.relative_to(payload).as_posix() not in ('src/main.js','src/preload.js','src/window-icon.js','src/updater.js')}
 assert files['SteamFarmer.ico'].read_bytes() == (root / 'ui/icon.ico').read_bytes()
-files['resources/SteamFarmer.png'] = root / 'ui/icon.png'
+parents = {d for f in files for d in Path(f).parents if d != Path('.')}
+for i,d in enumerate(sorted(parents,key=lambda d:(len(d.parts),str(d)))):
+    key='D'+str(i)
+    dirs[d.as_posix()]=key
+    add('Directory',(key,dirs[d.parent.as_posix()],f'D{i:07}|'+d.name))
 for rel, f in sorted(files.items()):
     directory = dirs[Path(rel).parent.as_posix()]
     fid = 'F'+uuid.uuid5(upgrade,rel).hex
     if rel == 'SteamFarmer.exe': fid = 'MainExe'
     if rel == 'SteamFarmer.ico': fid = 'ShellIcon'
-    if rel == 'resources/SteamFarmer.png': fid = 'ToastIcon'
     seq, _ = cab.append(str(f), f.name, fid)
     component('C'+fid, directory)
     name = Path(rel).name
-    short = f'SF{seq:06}'+('.'+f.suffix[1:4] if f.suffix else '')
+    short = f'SF{seq:06}'
     add('File',(fid,'C'+fid,short+'|'+name,f.stat().st_size,version+'.0' if fid == 'MainExe' else None,None,512,seq))
 for directory in dirs.values():
     add('RemoveFile',('Cleanup'+directory,'CMainExe',None,directory,2))
@@ -78,13 +82,11 @@ query('CREATE TABLE ' + chr(96)+'MsiShortcutProperty'+chr(96) + ' (' +
       ' PRIMARY KEY '+chr(96)+'MsiShortcutProperty'+chr(96)+')')
 for name, folder in [('StartMenu','ProgramMenuFolder'),('Desktop','DesktopFolder')]:
     component(name, folder, 'DESKTOPICON' if name=='Desktop' else None)
-    # Provide an icon before first launch. The app then points its links at the installed ICO.
-    add('Shortcut',(name,folder,'STMFARM|SteamFarmer',name,'[#MainExe]',None,'SteamFarmer',None,'SteamFarmer.ico',0,1,'INSTALLDIR'))
-    add('MsiShortcutProperty',('Identity'+name,name,'System.AppUserModel.ID','app.steamfarmer'))
-    if name=='StartMenu':
-        add('MsiShortcutProperty',('ToastClass',name,'System.AppUserModel.ToastActivatorCLSID',guid('toast')))
+    # Explicit shortcut icons also work before the first launch.
+    add('Shortcut',(name,folder,'STMFAR9|SteamFarmer 9',name,'[#MainExe]',None,'SteamFarmer',None,'SteamFarmer.ico',0,1,'INSTALLDIR'))
+    add('MsiShortcutProperty',('Identity'+name,name,'System.AppUserModel.ID','somelater.SteamFarmer9'))
 for key,value in [('DisplayName','SteamFarmer'),('IconUri','[#ShellIcon]'),('IconBackgroundColor','0')]:
-    add('Registry',('Toast'+key,1,r'Software\Classes\AppUserModelId\app.steamfarmer',key,value,'StartMenu'))
+    add('Registry',('Toast'+key,1,r'Software\Classes\AppUserModelId\somelater.SteamFarmer9',key,value,'StartMenu'))
 add('TextStyle', ('Body','Segoe UI',9,None,0),('Heading','Segoe UI',15,None,1),('Label','Segoe UI',10,None,1))
 def screen(name, title, text, first='Next', cancel='Cancel', attrs=3):
     d=m.Dialog(db,name,50,50,365,205,attrs,'SteamFarmer Setup',first,first,cancel)

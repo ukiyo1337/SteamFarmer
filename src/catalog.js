@@ -15,7 +15,14 @@ function artOf(assets) {
   return { header: url(assets.header), capsule: url(assets.small_capsule), hero: url(assets.library_hero) };
 }
 
-// Дата выхода в секундах; для переизданий берём первоначальную. 0: магазин её не знает.
+// Use the Steam date on cards. Preserve the original date separately for reissues.
+function releaseInfo(r){
+  const soon=!!r?.is_coming_soon, display=r?.coming_soon_display||'';
+  const released=Number(r?.steam_release_date || (!soon&&r?.original_release_date))||0;
+  const precision=soon&&display.startsWith('text_')?'unknown':r?.is_abridged_release_date&&(!display||display==='date_full')?'date_month':display||'date_full';
+  return {released:precision==='unknown'?0:released,precision,soon,releaseText:String(r?.custom_release_date_message||'').slice(0,100),
+    original:!soon&&Number(r?.original_release_date)!==released?Number(r?.original_release_date)||0:0};
+}
 const releasedOf = release => Number(release?.original_release_date || release?.steam_release_date) || 0;
 
 /** Когда игра появилась в библиотеке: самая ранняя лицензия, в пакет которой она входит. */
@@ -66,17 +73,17 @@ function createCatalog({ file, client, log, tr, fetchImpl = fetch, currency = ()
 
   /** Настоящие адреса обложек: у новых игр Steam хранит картинки в папках с хэшем. */
   async function loadArt(ids, request) {
-    const stale = ids.filter(id => !(Date.now() - cache.art[id]?.at < 7 * DAY) || cache.art[id].released === undefined);
+    const stale = ids.filter(id => !(Date.now() - cache.art[id]?.at < 7 * DAY) || !cache.art[id].precision);
     for (let i = 0; request === generation && i < stale.length; i += 100) {
       status = tr('Загружаю обложки: {0} из {1}', i, stale.length);
       const part = stale.slice(i, i + 100);
-      const input = { ids: part.map(appid => ({ appid })), context: { language: 'english', country_code: 'US' }, data_request: { include_assets: true, include_release: true } };
+      const input = { ids: part.map(appid => ({ appid })), context: { language: 'english', country_code: 'US' }, data_request: { include_assets: true, include_release: true, include_reviews: true, include_categories: true } };
       const res = await fetchImpl(`https://api.steampowered.com/IStoreBrowseService/GetItems/v1/?input_json=${encodeURIComponent(JSON.stringify(input))}`,
         { signal: AbortSignal.timeout(30000) });
       if (!res.ok) throw new Error(tr('магазин ответил {0}', res.status));
       const items = (await res.json())?.response?.store_items || [];
       if (request !== generation) return;
-      const found = new Map(items.map(item => [item.appid, { ...artOf(item.assets), released: releasedOf(item.release) }]));
+      const found = new Map(items.map(item => [item.appid, { ...artOf(item.assets), coop:item.categories?.supported_player_categoryids?.some(id=>[9,38,39,49].includes(id)), review: item.reviews?.summary_filtered?.percent_positive ?? item.reviews?.summary_unfiltered?.percent_positive, ...releaseInfo(item.release) }]));
       for (const id of part) cache.art[id] = { at: Date.now(), released: 0, ...found.get(id) };
       save();
       await pause(500);
@@ -149,4 +156,4 @@ function createCatalog({ file, client, log, tr, fetchImpl = fetch, currency = ()
   };
 }
 
-module.exports = { createCatalog, artOf, releasedOf, addedDates };
+module.exports = { createCatalog, artOf, releasedOf, addedDates, releaseInfo };

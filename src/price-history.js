@@ -4,7 +4,16 @@ const CURRENCY = { US: 'USD', UA: 'UAH', DE: 'EUR', PL: 'PLN', GB: 'GBP', RU: 'R
 const positive = n => Number.isSafeInteger(n) && n > 0;
 
 // Preserve the all-time observed low even when old chart points roll off.
-function observe(h, cents, at) {
+function observe(h, cents, at, discount = 0) {
+  if (positive(cents)) {
+    const d = Math.floor(at/86400000);
+    h.daily ||= [];
+    if(h.daily.at(-1)?.[0]===d) h.daily.pop();
+    h.daily.push([d,cents,discount]);
+    h.daily=h.daily.filter(p=>p[0]>d-365);
+    h.maxDiscount = Math.max(h.maxDiscount||0, discount);
+    if(!positive(h.low) || cents <= h.low) h.lowAt = at;
+  }
   if (!positive(cents)) { h.newObserved = false; return; }
   const last = h.points.at(-1);
   if (last?.[1] === cents) return;
@@ -32,7 +41,12 @@ function priceState(h, cents) {
     if (h.newObserved) badge = 'newLocal';
     else if (h.points.length > 1 || h.previousLow) badge = 'local';
   }
-  return { badge, reference, source, lowest, low: h.low ?? null, previous: h.previous ?? null,
+  const daily=h.daily || [];
+  const discounted=daily.filter(p=>p[2]>0).length;
+  const near = Boolean(valid && lowest && cents>lowest && cents<=lowest*1.1);
+  const rare = Boolean(daily.length>=30 && daily.at(-1)[2]>0 && discounted/daily.length<=.1);
+  const average = daily.length ? Math.round(daily.reduce((sum,p)=>sum+p[1],0)/daily.length) : null;
+  return { near, rare, maxDiscount:h.maxDiscount||0, lowAt:h.lowAt, average, days:daily.length, badge, reference, source, lowest, low: h.low ?? null, previous: h.previous ?? null,
     externalAt: h.externalAt, manual: h.manual ?? null, since: h.since, samples: h.points.length };
 }
 
@@ -60,4 +74,23 @@ async function storeLows(appids, country, key, fetchImpl = fetch) {
   return lows;
 }
 
-module.exports = { observe, priceState, storeLows, positive, CURRENCY };
+async function steamHistory(app,country,key,fetchImpl=fetch,now=Date.now()){
+  if(!key||!positive(app)||!CURRENCY[country])return [];
+  const options={headers:{'ITAD-API-Key':key,'Content-Type':'application/json'},redirect:'error'};
+  const api='https://api.isthereanydeal.com/';
+  const ids=await fetchImpl(api+'lookup/id/shop/61/v1',{...options,method:'POST',body:JSON.stringify(['app/'+app]),signal:AbortSignal.timeout(15000)});
+  if(!ids.ok)throw Error('lookup');
+  const id=(await ids.json())?.['app/'+app];
+  if(!id||!/^[-a-fA-F0-9]{36}$/.test(id))return [];
+  const start=now-365*86400000;
+  const query=new URLSearchParams({id,country,shops:'61',since:new Date(start).toISOString()});
+  const response=await fetchImpl(api+'games/history/v2?'+query,{...options,signal:AbortSignal.timeout(18000)});
+  if(!response.ok)throw Error('history');
+  const points=[];
+  for(const entry of await response.json()){
+    const price=entry.deal?.price,at=Date.parse(entry.timestamp);
+    if(entry.shop?.id===61&&price?.currency===CURRENCY[country]&&positive(price.amountInt)&&at>=start&&at<=now)points.push([at,price.amountInt]);
+  }
+  return points.sort((a,b)=>a[0]-b[0]).slice(-2000);
+}
+module.exports = { steamHistory,observe, priceState, storeLows, positive, CURRENCY };

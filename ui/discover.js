@@ -88,8 +88,8 @@ function dealRow(g) {
     art.append(img);
   }
   const notes = [];
-  if (g.soon) notes.push(g.released ? L('выйдет {0}', shortDate(g.released)) : L('дата выхода не объявлена'));
-  else if (dealsShow === 'calendar' && g.released) notes.push(L('вышла {0}', shortDate(g.released)));
+  window.Studio?.dealNotes(g,notes);
+  notes.unshift(Studio.release(g));
   if (g.target) notes.push(Wish.reached(g) ? L('Цель достигнута') : L('Цель по цене') + ' ' + wishAmount(Math.round(g.target*100)));
   if (g.dlc) notes.push('DLC');
   const info = el('div', { className: 'sub' }, el('strong', { textContent: g.name, title: g.name }));
@@ -108,11 +108,12 @@ function dealRow(g) {
 }
 
 async function wishDetail(g) {
-  const {country} = deals, appid = g.appid;
+  if(!deals)return;
+  const {country} = deals, appid = g.appid, owner=S.profileKey;
   const points = await window.farmer.action('pricePoints', {appid});
-  if (country !== deals.country || $('wishDetail').open) return;
+  if (!points || owner!==S.profileKey || country !== deals?.country || $('wishDetail').open) return;
   $('wishName').textContent = g.name;
-  const details = [country + ' · ' + (g.price || wishAmount(g.cents))];
+  const details = [country + ' · ' + (g.price || wishAmount(g.cents)),Studio.release(g)];
   if (g.badge) details.push(L(wishLabels[g.badge]));
   if (g.previous != null) details.push(L('Предыдущая цена') + ' ' + wishAmount(g.previous));
   if (Wish.savings(g)) details.push(L('Экономия') + ' ' + wishAmount(Wish.savings(g)));
@@ -120,6 +121,7 @@ async function wishDetail(g) {
   if (g.reference) details.push((g.source === 'manual' ? L('Вручную') :
     'IsThereAnyDeal · ' + new Date(g.externalAt).toLocaleDateString(locale())) + ' · ' + wishAmount(g.reference));
   $('wishSummary').textContent = details.join('\n');
+  window.Studio?.price(g,points.slice());
   const max = Math.max(1,...points.map(p=>p[1]));
   $('wishChart').replaceChildren(...points.reverse().map(([date,cents]) =>
     el('div', {}, el('span', { textContent: new Date(date).toLocaleDateString(locale()) }),
@@ -157,7 +159,9 @@ function calendar(items) {
 const emptyNote = text => el('div', { className: 'empty-note' }, el('p', { textContent: text }));
 
 async function loadDeals() {
-  deals = await window.farmer.action('deals');
+  const owner=S.profileKey, data=await window.farmer.action('deals');
+  if(!data||S.profileKey!==owner)return;
+  deals=data;window.Studio?.onDeals(data);
   renderDeals();
 }
 
@@ -174,8 +178,9 @@ function renderDeals() {
   $('wishSort').disabled = dealsShow === 'calendar';
   const f = { tab:dealsShow, query:$('wishQuery').value, filter:$('wishFilter').value,
     sort:$('wishSort').value, discount:$('wishDiscount').value, budget:$('wishBudget').value };
-  if (!changed('deals', [f, busy, at, error, currency, S.settings.lang, items])) return;
+  if (!changed('deals', [f, busy, at, error, currency, S.settings.lang, items, Math.floor(Date.now()/60000)])) return;
   const found = Wish.select(items, f);
+  window.Studio?.deals(found);
   const rows = dealsShow === 'calendar' ? calendar(found) : found.map(dealRow);
   const count = rows.filter(r => r.classList.contains('row')).length;
   const info = [count + ' / ' + items.length, L('Со скидкой') + ' ' + items.filter(g => g.discount).length,

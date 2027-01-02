@@ -22,4 +22,19 @@ function friendsInGame(client) {
   return { ids, total: ids.length, online, playing };
 }
 
-module.exports = { friendsInGame };
+async function sharedLibrary(client,id,library,progress){
+  if(!/^\d{17}$/.test(id)||client.myFriends?.[id]!==FRIEND||!client.steamID)throw Error('friend');
+  const {apps}=await client.getUserOwnedApps(id,{includeAppInfo:false,includePlayedFreeGames:true,skipUnvettedApps:false});
+  if(client.myFriends?.[id]!==FRIEND||!apps?.length)return null;
+  const games=apps.filter(a=>library.has(a.appid)).map(a=>({appid:a.appid,minutes:a.playtime_forever||0}));
+  if(progress){
+    const ids=games.map(g=>g.appid);
+    for(let i=0;i<ids.length;i+=100){
+      if(client.myFriends?.[id]!==FRIEND||!client.steamID)return null;
+      const result=await progress(client,ids.slice(i,i+100),id);
+      for(const g of games.slice(i,i+100))if(result.get(g.appid)?.total)g.ach=result.get(g.appid);
+    }
+  }
+  return games;
+}
+module.exports = { friendsInGame,sharedLibrary };

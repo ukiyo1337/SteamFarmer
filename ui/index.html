@@ -5,10 +5,11 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: https://*.steamstatic.com https://steamcdn-a.akamaihd.net">
 <title>SteamFarmer</title>
 <link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="studio.css">
 </head>
 <body>
 <svg class="sprite" aria-hidden="true"><symbol id="i-search" viewBox="0 0 24 24"><path d="M10.5 17a6.5 6.5 0 1 0 0-13 6.5 6.5 0 0 0 0 13zM15.5 15.5L20 20"/></symbol><symbol id="i-home" viewBox="0 0 24 24"><path d="M3 11l9-7 9 7M5 10v10h14V10M10 20v-6h4v6"/></symbol><symbol id="i-games" viewBox="0 0 24 24"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"/></symbol><symbol id="i-trophy" viewBox="0 0 24 24"><path d="M7 4h10v5a5 5 0 0 1-10 0zM7 6H4c0 3 1 4 3 4M17 6h3c0 3-1 4-3 4M12 14v4M8 20h8"/></symbol><symbol id="i-cards" viewBox="0 0 24 24"><path d="M8 3h11v15H8zM5 7v14h11"/></symbol><symbol id="i-dice" viewBox="0 0 24 24"><path d="M5 4h14a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1zM8.5 8.5h.01M15.5 8.5h.01M12 12h.01M8.5 15.5h.01M15.5 15.5h.01"/></symbol><symbol id="i-heart" viewBox="0 0 24 24"><path d="M12 20S3 14.5 3 8.8A4.8 4.8 0 0 1 12 6a4.8 4.8 0 0 1 9 2.8C21 14.5 12 20 12 20z"/></symbol><symbol id="i-friends" viewBox="0 0 24 24"><path d="M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM2.5 20c0-4 3-6 6.5-6s6.5 2 6.5 6M16 4.5a3.5 3.5 0 0 1 0 6.5M18 14.5c2.2.8 3.5 2.6 3.5 5.5"/></symbol><symbol id="i-settings" viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9M15 5v4M9 15v4"/></symbol><symbol id="i-clock" viewBox="0 0 24 24"><path d="M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 7v5l4 2"/></symbol><symbol id="i-star" viewBox="0 0 24 24"><path d="M12 3l2.7 5.6 6.1.8-4.5 4.2 1.1 6-5.4-3-5.4 3 1.1-6-4.5-4.2 6.1-.8z"/></symbol><symbol id="i-layers" viewBox="0 0 24 24"><path d="M12 3l9 5-9 5-9-5zM3 13l9 5 9-5"/></symbol><symbol id="i-share" viewBox="0 0 24 24"><path d="M12 15V4M8 8l4-4 4 4M5 12v8h14v-8"/></symbol><symbol id="i-key" viewBox="0 0 24 24"><path d="M9 15a5 5 0 1 1 4.6-3L21 19v2h-4v-2h-2v-2h-2l-.8-.8"/></symbol><symbol id="i-stop" viewBox="0 0 24 24"><path d="M7 7h10v10H7z"/></symbol><symbol id="i-window" viewBox="0 0 24 24"><path d="M3 5h18v14H3zM12 12h7v5h-7z"/></symbol><symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.4-5.7M20 3v4h-4"/></symbol></svg>
-<div class="drag"></div>
+<div class="drag" id="toolbar"></div>
 <aside class="side">
   <div class="brand"><img src="icon.png" alt=""><strong>SteamFarmer</strong></div>
   <button id="quickBtn" title="Быстрый поиск (Ctrl+K)"><svg aria-hidden="true"><use href="#i-search"/></svg><span>Поиск</span><kbd>Ctrl+K</kbd></button>
@@ -36,8 +37,8 @@
     <h1>Вход по QR-коду</h1>
     <p>В мобильном приложении Steam откройте Steam Guard и отсканируйте код. Пароль вводить не нужно.</p>
     <div class="qrbox"><img id="qr" alt="QR-код для входа" hidden></div>
-    <button id="getqr" class="primary">Показать QR-код</button>
-    <p id="loginError" class="bad"></p>
+    <img class="logo9" src="icon.png" alt="SteamFarmer"><button id="getqr" class="primary">Показать QR-код</button>
+    <button id="demo9">Demo</button><p id="loginError" class="bad"></p>
   </section>
 
   <div id="app" hidden>
@@ -48,6 +49,7 @@
         <div><h2 id="helloName"></h2><p id="helloText" class="mute"></p></div>
         <button id="shareBtn"><svg aria-hidden="true"><use href="#i-share"/></svg>Поделиться библиотекой</button>
       </div>
+      <div id="overview9"></div>
       <div id="guide" class="block guide" hidden>
         <h3>С чего начать</h3>
         <ol>
@@ -83,7 +85,7 @@
       </div>
     </div>
 
-    <div data-page="games" hidden>
+    <div data-page="games" hidden><div id="library9"></div>
       <div class="bar">
         <input id="search" placeholder="Поиск по названию (Ctrl+F)">
         <select id="filter"><option value="all">Все игры</option><option value="selected">Выбранные</option><option value="new">Без наигранных часов</option><option value="low">Меньше 2 часов</option><option value="fav">Избранные</option><option value="hasAch">С достижениями</option><option value="partial">Достижения не на 100%</option><option value="perfect">Пройдены на 100%</option><option value="cards">Есть карточки</option><option value="paid">Платные</option><option value="noted">С заметкой</option><option value="s-want">Хочу пройти</option><option value="s-playing">Играю</option><option value="s-done">Пройдено</option><option value="s-dropped">Брошено</option></select>
@@ -104,17 +106,16 @@
         </div></details>
       </div>
       <p class="mute" id="libInfo"></p>
-      <div class="bar">
-        <span class="mute">Наборы</span>
+      <details class="presets91"><summary>Наборы</summary><div class="bar">
         <span id="presets" class="chips"></span>
         <input id="presetName" placeholder="Название набора" maxlength="40">
         <button id="savePreset">Сохранить набор</button>
-      </div>
+      </div></details>
       <div id="games"></div>
       <button id="more">Показать ещё</button>
     </div>
 
-    <div data-page="ach" hidden>
+    <div data-page="ach" hidden><div id="awards9"></div>
       <div id="job" class="job" hidden><div><strong id="jobText"></strong><progress id="jobBar"></progress></div><button id="jobCancel">Остановить</button></div>
       <div class="achtop">
         <div id="achTabs" class="tabs" role="group">
@@ -165,7 +166,7 @@
       <div id="queue" class="rows"></div>
     </div>
 
-    <div data-page="play" hidden>
+    <div data-page="play" hidden><div id="plans9"></div>
       <div class="block">
         <div class="bar">
           <select id="pickFrom" aria-label="Из чего выбирать"><option value="any">из всех игр</option><option value="never">из ни разу не запущенных</option><option value="short">из едва начатых (меньше 2 часов)</option><option value="want">из «хочу пройти»</option><option value="fav">из избранных</option><option value="unfinished">где не все достижения</option></select>
@@ -205,7 +206,7 @@
         </select>
         <button id="wishReset">Сбросить</button>
       </div>
-      <p id="dealsInfo" class="mute"></p>
+      <div id="deals9"></div><p id="dealsInfo" class="mute"></p>
       <div id="dealsList" class="rows"></div>
     </div>
     <dialog id="wishSource">
@@ -219,7 +220,7 @@
     <dialog id="wishDetail">
       <div class="bar"><h2 id="wishName"></h2><button id="wishClose" aria-label="Закрыть">×</button></div>
       <p id="wishSummary"></p>
-      <div id="wishChart"></div>
+      <div id="record9"></div><div id="wishChart"></div>
       <div class="wishFields">
         <label>Цель по цене<input type="number" step="0.01" min="0" max="99999.99" id="wishGoal"></label>
         <label>Исторический минимум вручную<input type="number" step="0.01" min="0" max="10000000" id="wishReference"></label>
@@ -228,12 +229,12 @@
       <div class="bar"><button id="wishHistory">SteamDB ↗</button><button id="wishSteam">Steam ↗</button><button id="wishSave" class="primary">Сохранить</button></div>
     </dialog>
 
-    <div data-page="friends" hidden>
+    <div data-page="friends" hidden><div id="together9"></div>
       <p id="friendsInfo" class="mute"></p>
       <div id="friendsList" class="rows"></div>
     </div>
 
-    <div data-page="settings" hidden>
+    <div data-page="settings" hidden><div id="settings9"></div>
       <div class="settings">
       <div class="block">
         <h3>Вид</h3>
@@ -373,6 +374,8 @@
   <div id="quickList"></div>
   <p class="mute">Стрелки выбирают, Enter запускает игру или открывает раздел, Esc закрывает.</p></dialog>
 <dialog id="ask"><p id="askText"></p><form method="dialog"><button value="no">Отмена</button><button value="yes" class="primary" id="askYes"></button></form></dialog>
+<dialog id="detail9" class="wide"></dialog>
+<script src="bridge.js"></script><script src="sample.js"></script><script src="metrics.js"></script>
 <script src="i18n.js"></script>
 <script src="common.js"></script>
 <script src="app.js"></script>
@@ -380,5 +383,6 @@
 <script src="wishlist.js"></script>
 <script src="discover.js"></script>
 <script src="extra.js"></script>
+<script src="studio.js"></script>
 </body>
 </html>

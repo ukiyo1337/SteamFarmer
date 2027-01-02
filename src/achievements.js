@@ -135,10 +135,10 @@ async function change(client, appid, ids, unlock) {
 }
 
 /** Прогресс сразу по многим играм, пачками по 100. Игры при этом не запускаются. */
-async function progress(client, appids) {
+async function progress(client, appids, subject=client.steamID?.getSteamID64()) {
   const out = new Map();
   for (let i = 0; i < appids.length; i += 100) {
-    const body = encode('ProgressRequest', { steamid: client.steamID.getSteamID64(), language: 'english', appids: appids.slice(i, i + 100) });
+    const body = encode('ProgressRequest', { steamid: subject, language: 'english', appids: appids.slice(i, i + 100) });
     const header = { msg: SteamUser.EMsg.ServiceMethodCallFromClient, proto: { target_job_name: 'Player.GetAchievementsProgress#1' } };
     const res = decode('ProgressResponse', await request(client, header, body));
     for (const p of res.achievement_progress) out.set(p.appid, { done: p.unlocked || 0, total: p.total || 0 });

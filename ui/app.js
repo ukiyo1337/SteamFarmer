@@ -100,7 +100,7 @@ function filtered() {
   const note = g => S.meta[g.appid];
   const match = g => (g.name + ' ' + (note(g)?.note || '')).toLowerCase().includes(q) &&
     (!tag || note(g)?.tags.includes(tag)) && (prefs.filter !== 'noted' || Boolean(note(g)?.note));
-  return S.games.filter(g => match(g) && test(g))
+  return S.games.filter(g => match(g) && test(g) && (window.Studio?.match(g) ?? true))
     .sort((a, b) => (key(a) ?? Infinity) - (key(b) ?? Infinity) || a.name.localeCompare(b.name));
 }
 
@@ -121,21 +121,21 @@ function gameCard(g) {
   const info = S.meta[g.appid];
   const edit = el('button', { textContent: '✎', title: info?.note || L('Заметка и категории'), className: 'mini' + (info ? ' on' : '') });
   edit.onclick = () => editMeta(g);
-  // При сортировке по дате сама дата видна на карточке.
+  // Keep release and acquisition dates separate.
   const date = seconds => new Date(seconds * 1000).toLocaleDateString(locale(), { day: 'numeric', month: 'short', year: 'numeric' });
   const when = prefs.sort.startsWith('added') && g.added ? L('добавлена {0}', date(g.added)) :
-    prefs.sort.startsWith('release') && g.released ? L('вышла {0}', date(g.released)) : '';
+    '';
   const facts = [L('{0} ч', (g.minutes / 60).toFixed(1)), when, g.price ? `${g.price.toLocaleString(locale())} ${g.currency}` : '', info?.status ? L(PLAY_STATUS[info.status]) : '', ...(info?.tags || [])].filter(Boolean).join(', ');
   return el('div', { className: 'game' + (picked ? ' picked' : '') + (S.playing.includes(g.appid) ? ' running' : '') },
     art, el('div', { className: 'info' }, box, el('strong', { textContent: g.name, title: g.name }),
-      el('small', { textContent: facts, title: facts }), trophy, star, edit, target));
+      el('small', { textContent: facts, title: facts }), el('span',{className:'released91',textContent:Studio.release(g),title:Studio.release(g)}), trophy, star, edit, target, window.Studio?.card(g)||''));
 }
 
 // Неизменившиеся карточки не пересоздаются: картинки не мигают и не грузятся заново.
 const cards = new Map();
 function cachedCard(g) {
   const s = S.settings;
-  const key = JSON.stringify([prefs.view, prefs.sort, s.lang, g, s.selected.includes(g.appid), s.targets[g.appid],
+  const key = JSON.stringify([window.Studio?.revision, prefs.view, prefs.sort, s.lang, g, s.selected.includes(g.appid), s.targets[g.appid],
     s.favorites.includes(g.appid), S.playing.includes(g.appid), S.meta[g.appid]]);
   let card = cards.get(g.appid);
   if (card?.key !== key) cards.set(g.appid, card = { key, node: gameCard(g) });
@@ -151,8 +151,10 @@ function renderGames() {
   const total = Math.round(priced.reduce((n, g) => n + g.price, 0));
   $('libInfo').textContent = S.catalogStatus || (priced.length ?
     L('Игр: {0}. Цена библиотеки по магазину без скидок: {1}', number(S.games.length), `${number(total)} ${priced[0].currency}`) : L('Игр: {0}', number(S.games.length)));
-  if (!changed('games', [prefs.view, prefs.sort, visible.map(g => [g.appid, Math.floor(g.minutes / 6), g.price, g.ach?.done, g.ach?.total, g.header, g.added, g.released]), S.settings.selected, S.settings.targets, S.settings.favorites, S.playing, S.meta])) return;
+  if (!changed('games', [prefs.view, prefs.sort, visible.map(g => [g.appid, Math.floor(g.minutes / 6), g.price, g.ach?.done, g.ach?.total, g.header, g.added, g.released, g.precision,g.releaseText, g.soon]), S.settings.selected, S.settings.targets, S.settings.favorites, S.playing, S.meta])) return;
   $('games').className = prefs.view;
+  const ids=new Set(visible.map(g=>g.appid));
+  for(const id of cards.keys())if(!ids.has(id))cards.delete(id);
   $('games').replaceChildren(...visible.map(cachedCard));
   if (!games.length) $('games').textContent = L(S.games.length ? 'Под этот фильтр игр нет. Измените поиск или фильтр.' : 'Загружаю библиотеку…');
 }
@@ -263,6 +265,7 @@ function applyGames(state) {
 
 function render(state) {
   applyGames(state);
+  if(state.profileKey!==S?.profileKey){cards.clear();keys={};$('games').replaceChildren();}
   S = state;
   const { settings, profile } = S;
   const logged = S.status !== 'logged-out';
@@ -301,6 +304,7 @@ function render(state) {
   $('autostart').checked = S.autostart === true;
   renderUpdate();
   $('miniToggle').classList.toggle('on', settings.mini);
+  window.Studio?.draw(logged);
   if (!logged) return;
   if (!started) { started = true; openTab(settings.startTab); }
   for (const b of all('[data-tab]')) b.hidden = settings.hidden.includes(b.dataset.tab);
@@ -364,13 +368,13 @@ function editMeta(g) {
 function renderUpdate() {
   const u = S.update || { status: 'unavailable' };
   const text = {
-    available: 'Доступна версия {0}', unavailable: 'Обновления работают в установленной версии', idle: '', checking: 'Проверяю обновления…', latest: 'У вас последняя версия',
+    noPrevious: 'Нет предыдущей версии', available: 'Доступна версия {0}', unavailable: 'Обновления работают в установленной версии', idle: '', checking: 'Проверяю обновления…', latest: 'У вас последняя версия',
     downloading: 'Скачиваю версию {0}: {1}%', ready: 'Версия {0} готова к установке', error: 'Не удалось проверить обновления',
   }[u.status];
   $('updateText').textContent = L('Версия {0}', S.appVersion || '') + (text ? '. ' + L(text, u.version, u.percent) : '');
   $('updateCheck').hidden = u.status === 'unavailable';
   $('updateInstall').hidden = !['ready', 'available'].includes(u.status);
-  $('updateInstall').textContent = L(u.status === 'available' ? 'Открыть релиз на GitHub' : 'Перезапустить и обновить');
+  $('updateInstall').textContent = u.rollback&&u.status==='ready'?({ru:"Откатить до ",en:"Roll back to ",uk:"Відкотити до "}[S.settings.lang]+u.version):L(u.status === 'available' ? 'Открыть релиз на GitHub' : 'Перезапустить и обновить');
 }
 
 function openTab(name) {
@@ -456,7 +460,7 @@ document.addEventListener('click', e => all('details.menu[open]').forEach(d => {
   if (!d.contains(e.target) || e.target.tagName === 'BUTTON') d.open = false;
 }));
 $('autostart').onchange = e => api('autostart', { on: e.target.checked });
-api('state');
+window.addEventListener('DOMContentLoaded',()=>api('state'));
 // Окно обновляется по сигналу программы; редкий опрос нужен на случай пропущенного сигнала.
 const update = () => { if (!document.hidden) api('state'); };
 window.farmer.onChange(update);
