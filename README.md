@@ -64,19 +64,6 @@ The app lives under `%LOCALAPPDATA%\Programs\SteamFarmer9`. Settings, saved sess
 Steam services supply account, store, inventory and market data. Optional features use IsThereAnyDeal or Telegram. The update check uses GitHub Releases and can download a matching stable 9.x MSI. The installer is checked against the published SHA-256 digest before use. Installation needs a separate click. The previous-version option checks for an eligible earlier 9.x package. For an offline rollback select the original 9.0.0 preview installer using the MSI 9.0.0 button. Its digest must match the original build. Confirm the rollback separately. The built-in installer handoff writes a before-update backup for the current profile. Export your own backup before running a standalone MSI. Diagnostics opens a GitHub issue draft for your review.
 
 SteamFarmer is an independent project. Automated play and achievement changes affect your account. Review Steam and individual game rules and use only accounts you control. Keep the app closed during installation, repair or removal.
-
-## Build from source
-
-Use Windows x64, Node.js 26.15.1 x64, npm, the .NET Framework 4.8 C# compiler and 64-bit CPython 3.12 with msilib. The build fetches the pinned WebView2 SDK and checks its digest. To use an extracted SDK, supply `-Sdk` with the path to the SDK root.
-
-```powershell
-npm ci --ignore-scripts
-npm test
-./packaging/build9.ps1 -Python python -Smoke
-```
-
-The output is `dist/SteamFarmer-Setup-9.1.0.msi`. The verifier reads the MSI tables, extracts the embedded cabinet and checks each file against the build directory. The optional smoke check launches the extracted app with a temporary profile and waits for the demo dashboard. No live Steam login is used. CI creates a downloadable artifact without publishing a release.
-
 ## Credits
 
 Application code is available under the [MIT license](LICENSE). See [third-party notices](THIRD-PARTY-NOTICES.md), the [Node.js notices](packaging/NODE-LICENSE.txt), [WebView2 terms](packaging/WEBVIEW-LICENSE.txt) and [separate GPL-3.0 reference data](reference/DATA-LICENSE.txt). Steam is a trademark of Valve Corporation. SteamFarmer is unaffiliated with Valve.
