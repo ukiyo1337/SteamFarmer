@@ -1,55 +1,58 @@
-# Steam Farmer
 
-## Скачать / Download
+SteamFarmer
+SteamFarmer is a free, open-source Windows app for farming Steam trading cards, scheduling playtime, and managing achievements. See which games still have card drops, estimate what those cards are worth, and choose which games to run first.
 
-Для Windows x64: скачайте EXE из [Releases](https://github.com/somelater/SteamFarmer/releases). Node.js отдельно не нужен.
+Download for Windows x64 · Report a bug or suggest a feature · MIT license
 
-For Windows x64: download an EXE from [Releases](https://github.com/somelater/SteamFarmer/releases). No separate Node.js installation is needed.
+The interface is available in English, Ukrainian, and Russian.
 
+[!WARNING]
+Automated farming and achievement editing violate the Steam Subscriber Agreement. Using these features puts your account at risk.
 
-Windows app that farms Steam trading cards and playtime, and manages achievements.
-Интерфейс: русский, українська, English.
+Getting started
+Open the latest release and expand Assets.
+Choose Setup to install SteamFarmer or Portable to run it without installation. Neither version requires a separate Node.js installation.
+Launch SteamFarmer and scan the QR code with the Steam mobile app to sign in.
+The Windows executables are unsigned, so Microsoft Defender SmartScreen may display a warning.
 
-**Features:** Farm cards in up to 32 games or one at a time; idle playtime with goals and schedules; manage achievements, browse your library and wishlist, switch accounts, and view statistics.
+Trading cards and playtime
+Card farming — Find games with remaining drops. Run one game at a time or up to 32 at once. Prioritize specific games or exclude them entirely.
+Card value — Estimate the value of your remaining drops using Steam Community Market prices.
+Playtime — Save groups of games, set hour targets, and schedule sessions for up to 32 games at once. Use a timer to stop a session automatically.
+Session stats — Track cards earned and hours logged. Keep the compact window on top while you use other apps, or turn on notifications.
+Achievements
+Unlock or relock achievements individually or in bulk. You can also queue changes and apply them gradually. SteamFarmer saves the queue between sessions and skips games that are already at 100% completion or have no achievements it can unlock.
 
-**Feedback / Обратная связь:** [Report a bug or suggest an idea / Сообщить об ошибке или предложить идею](https://github.com/somelater/SteamFarmer/issues).
+Library and wishlist
+Organize your collection. Filter games, compare prices and achievement progress, or sort by release date and date added. Add categories and notes, export your library to CSV, or share a snapshot with friends.
+Find something to play. Pick a random game, launch it, and mark it as finished. Check what your friends are playing and see which of those games you own.
+Track deals. Set a target price for a game and get notified when it reaches that price. Check current discounts, the lowest price SteamFarmer has seen, and upcoming releases. This feature requires a public Steam wishlist.
+Accounts and appearance
+Switch between saved Steam accounts. Only one account can farm at a time. Choose from eight themes, each with its own background artwork.
 
-![Overview](docs/overview.png)
+Screenshots · Dashboard · Game library (Russian interface)
 
-## Возможности
-- Карточки: до 32 игр одновременно или по одной, приоритет и чёрный список.
-- Часы: до 32 игр, цели, наборы игр, расписание, таймер.
-- Достижения: открытие и закрытие по одному или массово, постепенный режим, очередь сохраняется после перезапуска; игры со 100% и те, где открыть нельзя, пропускаются.
-- Библиотека: цены, прогресс достижений, сортировки (в том числе по дате выхода и добавления), фильтры, категории и заметки, экспорт в CSV.
-- Список желаемого: скидки, цель по цене с уведомлением, самая низкая замеченная цена, календарь выходов (список должен быть открыт).
-- Друзья в игре: кто во что играет и какие из этих игр есть у вас.
-- Примерная стоимость оставшихся карточек по ценам торговой площадки.
-- Картинка библиотеки, чтобы поделиться с друзьями.
-- Несколько аккаунтов с переключением (одновременно фармит один).
-- «Во что поиграть»: случайный выбор, запуск игры, отметки прохождения, сводка по библиотеке.
-- Статистика, уведомления, мини-окно поверх всех окон, автообновление.
-- Восемь спокойных тем, у каждой своя картинка.
+Sign-in data
+SteamFarmer stores your sign-in token locally in %APPDATA%\SteamFarmer and encrypts it using Windows. Keep this folder private. Never attach it to a bug report.
 
-![Library](docs/library.png)
+Updates
+Automatic updates require an installed release build with update metadata from a public GitHub repository. For portable and local builds, download a newer version or rebuild from source.
 
-## Установка
-Скачайте `SteamFarmer-Setup-x.y.z.exe` из раздела **Releases**, запустите и войдите по QR-коду через мобильный Steam.
-Программа не подписана сертификатом, поэтому SmartScreen может предупредить: «Подробнее» → «Выполнить в любом случае».
+Development
+Use Node.js 22.12 or later. From the repository root, install dependencies and start the app.
 
-## Важно / Disclaimer
-- Автоматический фарм и изменение достижений нарушают Steam Subscriber Agreement. Используйте на свой риск.
-- Проект не связан с Valve. Steam является товарным знаком Valve Corporation.
-- Токен входа хранится локально в `%APPDATA%\SteamFarmer` и зашифрован средствами Windows. Никому не передавайте эту папку.
+npm ci
+npm start
+Run npm test to execute the test suite. On Windows, run npm run build to create the installer in dist/.
 
-## Разработка
-Node.js 22.12+: `npm ci`, `npm start`, `npm test`. `npm run build` собирает установщик в `dist/`.
+Publishing a release
+Run npm version patch --no-git-tag-version to update the version in package.json and package-lock.json. Use minor or major instead of patch when appropriate.
+Commit both files and push or merge the change into main.
+Check the GitHub Actions workflow. After the tests pass, it builds the installer and publishes the installer, blockmap, and update metadata if the corresponding vX.Y.Z tag does not already exist.
+Let the workflow create the tag. Creating it manually before the workflow runs will cause the release step to skip publication.
 
-## Новый релиз
-1. Поднимите `version` в `package.json` и `package-lock.json` (`npm version patch --no-git-tag-version`).
-2. Закоммитьте и создайте тег `vX.Y.Z` с тем же номером.
-3. Отправьте тег на GitHub: Actions соберёт установщик и опубликует релиз.
+License and attribution
+SteamFarmer is licensed under the MIT License. See third-party notices for dependency and asset credits.
 
-Автообновление работает, только если репозиторий публичный, и только в установщике из Releases: локальная сборка через `build.bat` обновляется вручную.
+SteamFarmer is an independent project and is not affiliated with Valve. Steam is a trademark of Valve Corporation.
 
-## License
-MIT, см. `LICENSE`. Сторонние материалы: `THIRD-PARTY-NOTICES.md`.
